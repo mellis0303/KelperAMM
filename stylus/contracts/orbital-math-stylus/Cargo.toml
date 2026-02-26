@@ -1,0 +1,23 @@
+[package]
+name = "orbital-math-stylus"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["KOAMM"]
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "orbital-math-stylus"
+path = "src/main.rs"
+
+[dependencies]
+stylus-sdk.workspace = true
+alloy-primitives.workspace = true
+koamm-stylus-math = { path = "../../koamm-stylus-math", default-features = false }
+
+[features]
+default = []
+std = ["koamm-stylus-math/std", "alloy-primitives/std"]
+export-abi = ["stylus-sdk/export-abi", "std"]

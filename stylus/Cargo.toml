@@ -1,0 +1,18 @@
+[workspace]
+members = [
+  "koamm-stylus-math",
+  "contracts/orbital-math-stylus",
+  "contracts/basket-solver-stylus",
+  "contracts/tick-engine-stylus",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.1.0"
+authors = ["KOAMM"]
+
+[workspace.dependencies]
+alloy-primitives = { version = "0.8", default-features = false }
+stylus-sdk = { version = "0.8.2", default-features = false }

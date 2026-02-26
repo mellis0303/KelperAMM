@@ -1,0 +1,10 @@
+# Foundry build artifacts
+cache/
+out/
+broadcast/
+
+# Environment secrets
+.env
+
+# macOS
+.DS_Store

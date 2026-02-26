@@ -1,0 +1,13 @@
+[package]
+name = "koamm-stylus-math"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["KOAMM"]
+
+[dependencies]
+alloy-primitives.workspace = true
+
+[features]
+default = ["std"]
+std = ["alloy-primitives/std"]

@@ -1,0 +1,11 @@
+/Users/apple/Downloads/KelperAMM/stylus/target/debug/deps/libstylus_core-6d348d4322a08e98.rmeta: /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/lib.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/mod.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/context.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/errors.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/deploy.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/host.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/storage.rs
+
+/Users/apple/Downloads/KelperAMM/stylus/target/debug/deps/stylus_core-6d348d4322a08e98.d: /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/lib.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/mod.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/context.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/errors.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/deploy.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/host.rs /Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/storage.rs
+
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/lib.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/mod.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/context.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/calls/errors.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/deploy.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/host.rs:
+/Users/apple/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stylus-core-0.8.4/src/storage.rs:

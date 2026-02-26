@@ -1,0 +1,3239 @@
+Kepler Orbital AMM (KOAMM)
+
+Audit-Ready Specication with
+Arbitrum Stylus-Accelerated Implementation
+A comprehensive treatment of the Orbital sphere-based concentrated liquidity
+mechanism, production audit, and hybrid SolidityWASM architecture
+
+Prepared by:
+Target:
+
+Alexei Chekonovy
+Arbitrum One (ArbOS 32+, Stylus-enabled)
+
+Stylus SDK: stylus-sdk 0.10.x, alloy-primitives 0.7.x
+Date:
+Classication:
+
+February 23, 2026
+Condential  Tandem Internal
+
+Kepler Orbital AMM
+
+2
+
+Contents
+1 Executive Summary
+
+4
+
+2 Mathematical Foundations
+
+4
+
+2.1
+
+The Sphere AMM Constraint
+
+2.2
+
+Polar Decomposition and Aggregate State
+
+. . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+2.3
+
+Orbit-Tick Geometry . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+2.4
+
+Boundary Tick Behavior . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+2.5
+
+The Consolidated Torus Invariant . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+2.6
+
+Within-Segment Swap Resolution via Newton's Method
+
+. . . . . . . . . . . . . .
+
+7
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+2.6.1
+
+Newton Derivative
+
+2.6.2
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+4
+
+Improved Initial Guess . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+2.7
+
+Tick-Crossing Segmentation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+2.8
+
+Multi-Output Basket Swaps . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+9
+
+3 KOAMM Protocol Architecture
+
+9
+
+3.1
+
+Bond-Gated Listing and Quarantine
+
+. . . . . . . . . . . . . . . . . . . . . . . . .
+
+9
+
+3.2
+
+Distance-Aware Adaptive Fee Model
+
+. . . . . . . . . . . . . . . . . . . . . . . . .
+
+9
+
+Two-Pass Fee Resolution . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+10
+
+3.3
+
+Liquidity Provision and Fee Accounting
+
+3.2.1
+
+. . . . . . . . . . . . . . . . . . . . . . .
+
+4 Security Audit
+
+10
+
+10
+
+4.1
+
+Severity Summary
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+11
+
+4.2
+
+Critical Findings
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+11
+
+4.3
+
+High-Severity Findings . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+12
+
+5 Hybrid SolidityStylus Architecture
+
+13
+
+5.1
+
+Architecture Decision: Why Hybrid? . . . . . . . . . . . . . . . . . . . . . . . . .
+
+13
+
+5.2
+
+Gas Savings Analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+13
+
+5.3
+
+Coprocessor #1: OrbitalMath . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+14
+
+5.3.1
+
+Solidity Interface . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+14
+
+5.3.2
+
+Fixed-Point Arithmetic Core
+
+15
+
+5.3.3
+
+Newton Solver Implementation
+
+5.4
+
+5.5
+
+5.6
+
+. . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . .
+
+15
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+15
+
+5.4.1
+
+Crossing Detection Algorithm . . . . . . . . . . . . . . . . . . . . . . . . .
+
+15
+
+5.4.2
+
+Boundary Orthogonal Radius . . . . . . . . . . . . . . . . . . . . . . . . .
+
+16
+
+Coprocessor #3: BasketSolver . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+16
+
+Coprocessor #2: TickEngine
+
+5.5.1
+
+Per-Iteration Clamping
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+16
+
+5.5.2
+
+Derivative Computation . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+16
+
+Solidity Shell: Integration Layer . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+17
+
+6 Performance Analysis
+
+17
+
+6.1
+
+End-to-End Gas Targets . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6.2
+
+WASM Binary Size and Activation
+
+. . . . . . . . . . . . . . . . . . . . . . . . . .
+
+18
+
+6.3
+
+Cross-VM Call Optimization
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+18
+
+6.4
+
+Newton Convergence Prole . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+18
+
+7 Deployment Architecture and Testing
+
+17
+
+18
+
+7.1
+
+Contract Deployment Order . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+18
+
+7.2
+
+Cargo Workspace Structure
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+19
+
+7.3
+
+Testing Strategy
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+19
+
+7.4
+
+Arbitrum-Specic Considerations . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+19
+
+KOAMM: Stylus-Accelerated Implementation
+
+3
+
+8 Implementation Remediation Audit
+
+20
+
+8.1
+
+Critical Finding Remediation Assessment
+
+. . . . . . . . . . . . . . . . . . . . . .
+
+20
+
+8.2
+
+High-Severity Remediation Assessment . . . . . . . . . . . . . . . . . . . . . . . .
+
+21
+
+8.3
+
+Medium and Low Finding Assessment
+
+22
+
+8.4
+
+Implementation Maturity Assessment . . . . . . . . . . . . . . . . . . . . . . . . .
+
+23
+
+8.5
+
+Remediation Summary and Remaining Work Items . . . . . . . . . . . . . . . . .
+
+23
+
+8.6
+
+Updated Interface Surface . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+23
+
+. . . . . . . . . . . . . . . . . . . . . . . .
+
+9 Migration Path
+
+24
+
+9.1
+
+v1 to v2: Adding Concentrated Liquidity . . . . . . . . . . . . . . . . . . . . . . .
+
+24
+
+9.2
+
+Solidity to Hybrid Stylus . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+24
+
+10 Conclusion
+
+24
+
+A Complete Newton Solver Pseudocode
+
+25
+
+B Recommended Interface Additions
+
+26
+
+C Gas Optimization Checklist
+
+26
+
+D v1 Pre-Deployment Checklist
+
+27
+
+E Complete Remediation Ledger
+
+27
+
+Kepler Orbital AMM
+
+4
+
+1
+
+Executive Summary
+
+The Kepler Orbital AMM (KOAMM) is a high-dimensional automated market maker designed
+for multi-asset stablecoin pools, extending Paradigm's Orbital concentrated liquidity mechanism
+with three protocol-level innovations: bond-gated token listing, weighted basket-output swaps,
+and distance-aware adaptive fees. This paper presents the complete mathematical specication,
+a production security audit identifying 4 critical, 7 high-severity, and 12 medium/low ndings
+with their remediations, and the rst hybrid SolidityStylus implementation targeting Arbitrum
+One.
+The core architectural insight is a
+
+hybrid design: a Solidity shell manages token custody,
+
+state, access control, and ERC-20 interactions, while three stateless Rust/WASM coprocessors
+handle the compute-intensive mathematical operations (Newton solver, tick-crossing detection,
+basket optimization).
+
+This separation achieves an estimated
+
+83% reduction in compute
+
+gas and a net 3040% reduction in total swap cost on Arbitrum One, while preserving
+full auditability of the security-critical Solidity surface with standard tooling (Slither, Mythril,
+Certora).
+The paper is organized as follows: 2 establishes the mathematical foundations from the
+Sphere AMM through to the consolidated torus invariant.
+
+3 details the KOAMM protocol
+
+architecture including risk controls and fee mechanisms. 4 presents the complete security audit
+with remediations. 5 species the Stylus coprocessor implementations with production-ready
+Rust code. 6 provides detailed gas analysis and benchmarks. 7 covers deployment architecture
+and testing strategy. 8 audits the Fueki Solidity implementation's remediation claims against
+the original ndings, identifying one critical gap (C-1 Newton regularization) and documenting
+the v1 scope limitations relative to the full Orbital specication.
+
+2
+
+Mathematical Foundations
+
+2.1 The Sphere AMM Constraint
+Paradigm's Orbital framework begins with the
+
+Sphere AMM : an n-dimensional generalization
+
+of the constant-sum and constant-product invariants that constrains reserve coordinates to a
+
+n
+
+sphere in R .
+
+Denition 2.1 (Sphere AMM). For a pool of n tokens with reserve vector x = (x1 , . . . , xn ) ∈
+Rn≥0 and liquidity parameter r > 0, the
+
+Sphere AMM invariant is:
+2
+
+∥r1 − x∥ =
+
+n
+X
+
+(r − xi )2 = r2
+
+(1)
+
+i=1
+
+where 1 = (1, . . . , 1) ∈ Rn is the all-ones vector.
+The center of the sphere is the point r1, and the radius is r . The constraint surface intersects
+
+n
+
+the positive orthant R≥0 to form the set of valid reserve states. The
+
+equal-price point (all reserves
+
+equal) corresponds to the north pole of this surface.
+
+Proposition 2.2 (Price Formula). Under the Sphere AMM, the marginal exchange rate between
+
+tokens i and j is:
+
+∂xj
+r − xi
+=
+∂xi
+r − xj
+
+(2)
+
+which equals 1 when xi = xj (equal reserves imply equal prices).
+Proof. Implicit dierentiation of (1) with respect to xi , holding all reserves except xj constant:
+
+
+∂xj
+−2(r − xi )(−1) + (−2)(r − xj ) −
+∂xi
+
+
+= 0 =⇒
+
+∂xj
+r − xi
+=
+.
+∂xi
+r − xj
+
+KOAMM: Stylus-Accelerated Implementation
+
+5
+
+x2
+
+r
+√
+(0, r 2)
+
+r1
+
+Valid reserve
+Equal-price point
+states
+x1
+
+√
+(r 2, 0)
+
+Figure 1: The Sphere AMM in n = 2. Valid reserve states lie on the arc of the sphere within
+the positive orthant. The equal-price point sits where all reserves are equal.
+
+2.2 Polar Decomposition and Aggregate State
+A key insight enabling O(1)-in-n swap execution is the
+
+√
+
+relative to the unit diagonal v = 1/
+
+polar decomposition of the reserve vector
+
+n.
+
+Denition 2.3 (Polar Decomposition). Any reserve vector x ∈ Rn decomposes as:
+1
+v = √ (1, . . . , 1),
+n
+
+x = α v + w,
+
+w⊥v
+
+(3)
+
+where the diagonal projection α and orthogonal component w are:
+n
+
+1 X
+S
+α=x·v = √
+xi = √
+n
+n
+
+(4)
+
+i=1
+
+∥w∥2 = ∥x∥2 − α2 =
+
+n
+X
+
+x2i −
+
+i=1
+2
+
+The critical observation is that both α and ∥w∥
+
+S =
+
+n
+X
+
+xi ,
+
+(5)
+
+depend only on two aggregate quantities:
+
+Q =
+
+i=1
+
+S2
+S2
+=Q−
+n
+n
+
+n
+X
+
+x2i
+
+(6)
+
+i=1
+
+A swap between tokens i and j modies only xi and xj . The aggregates update in O(1):
+
+S ′ = S + ∆xi + ∆xj
+
+(7)
+
+Q′ = Q + (x′i )2 − x2i + (x′j )2 − x2j
+
+(8)
+
+Using the factored identity a
+
+2 − b2 = (a − b)(a + b) avoids squaring large WAD values:
+
+Q′ = Q + ∆xi (x′i + xi ) + ∆xj (x′j + xj )
+
+(9)
+
+Kepler Orbital AMM
+
+6
+
+2.3 Orbit-Tick Geometry
+Orbital introduces
+
+orbit-ticks : planes normal to the diagonal v that partition the sphere surface
+
+into concentric regions of concentrated liquidity.
+
+Denition 2.4 (Tick Plane). A tick at normalized parameter knorm denes a hyperplane:
+x · v = k,
+
+k = knorm · rt
+
+(10)
+
+where rt is √
+the tick's liquidity parameter. The plane is perpendicular to v and located at distance
+k/ ∥v∥ = k n along the diagonal from the origin.
+Proposition 2.5 (Tick Size Bounds). For an n-token Sphere AMM with liquidity r:
+
+√
+kmin = r n − 1
+(equal-price point)
+(11)
+kmax =
+
+(n − 1) r
+√
+n
+
+(one reserve at zero)
+
+(12)
+
+Proof. At the equal-price point, all reserves √equal some common value c. √
+From the sphere
+√
+constraint:
+
+n(r − c)2 = r2 =⇒ c = r(1 − 1/ n). Then S = nc and α = S/ n = r( n − 1),
+
+giving kmin .
+
+2 +(n−1)(r−c′ )2 = r 2 ,
+
+At the boundary where x1 = 0 and all other reserves are equal: (r−0)
+
+′ 2
+so (n − 1)(r − c ) = 0
+
+=⇒
+
+√
+c′ = r. But this makes S = 0 + (n − 1)r and α = (n − 1)r/ n =
+
+kmax .
+
+Remark 2.1. These bounds are functions of n. This is why the pool dimension must be im-
+
+mutable: changing n shifts kmin , kmax , and the geometric meaning of every existing tick parameter.
+
+2.4 Boundary Tick Behavior
+When the pool state moves to a tick boundary (the diagonal projection α reaches a tick plane),
+that tick transitions from
+
+interior to boundary status. Pinned to its boundary plane, the tick
+
+behaves as a Sphere AMM in the (n − 1)-dimensional orthogonal subspace.
+
+Proposition 2.6 (Boundary Orthogonal Radius). A tick with liquidity rt pinned at its boundary
+
+plane kt has an orthogonal radius:
+
+∥wt ∥ =
+
+q
+√
+rt2 − (kt − rt n)2
+
+(13)
+
+This represents the maximum displacement in the (n − 1)-dimensional subspace perpendicular to
+v.
+
+2.5 The Consolidated Torus Invariant
+The central mathematical object of KOAMM is the
+
+consolidated torus invariant, which merges
+
+all active tick contributions into a single equation that can be evaluated in
+
+O(1) from the
+
+aggregate state.
+
+Denition 2.7 (Interior and Boundary Consolidation). At any pool state, ticks partition into
+
+interior (contributing liquidity in all directions) and boundary (pinned to their tick plane).
+Dene the consolidated parameters:
+RI =
+
+X
+
+rt
+
+(total interior liquidity)
+
+(14)
+
+kt
+
+(total boundary plane oset)
+
+(15)
+
+∥wt ∥
+
+(total boundary orthogonal magnitude)
+
+(16)
+
+t∈I
+
+KB =
+
+X
+t∈B
+
+WB =
+
+X
+t∈B
+
+KOAMM: Stylus-Accelerated Implementation
+
+7
+
+where I and B are the sets of interior and boundary ticks, respectively.
+Theorem 2.8 (Consolidated Invariant). The global KOAMM invariant, evaluated from aggre-
+
+gate state (S, Q, n) and consolidated parameters (RI , KB , WB ), is:
+F (x) =
+√
+
+where α = S/ n and ∥w∥ =
+
+2
+√ 2
+α − KB − RI n + ∥w∥ − WB − RI2 = 0
+
+(17)
+
+p
+Q − S 2 /n.
+
+This is the equation of a circle (torus cross-section) in the (α, ∥w∥) plane, centered at (KB +
+
+√
+RI n, WB ) with radius RI .
+∥w∥
+
+kmin
+
+kmax
+
+Current state
+RI
+√
+(KB + RI n, WB )
+∥w∥ → 0
+
+Equal
+price
+region
+
+√
+α = S/ n
+Interior tick range
+Figure 2: Torus cross-section in the (α, ∥w∥) plane. The consolidated invariant traces a circle
+centered at (KB + RI
+
+√
+
+n, WB ) with radius RI . Tick boundaries are vertical lines in this projection. The yellow dot marks the singularity region where ∥w∥ → 0.
+
+2.6 Within-Segment Swap Resolution via Newton's Method
+Within a single tick segment (no boundary crossings), a swap of ∆net into token i requires nding
+
+′
+
+′
+
+the new output reserve xj such that F (x ) = 0.
+
+′
+
+After applying the input (xi
+
+′
+functions of xj :
+
+= xi + ∆net ), the unknown is x′j .
+
+The aggregates become
+
+S(x′j ) = S0 − xj + x′j
+
+(18)
+
+Q(x′j ) = Q0 − x2j + (x′j )2
+
+(19)
+
+where S0 = S + ∆net and Q0 = Q + ∆net (2xi + ∆net ).
+
+′
+
+Substituting into (17) yields a single nonlinear equation in xj , solved by Newton's method.
+
+2.6.1 Newton Derivative
+′
+
+′
+
+′
+
+The derivative F (xj ) = dF/dxj decomposes as:
+
+F ′ (x′j ) = 2A
+
+dA
+dB
++ 2B ′
+′
+dxj
+dxj
+
+(20)
+
+Kepler Orbital AMM
+
+8
+
+where A = α − KB − RI
+
+√
+
+n and B = ∥w∥ − WB . The partial derivatives are:
+dα
+1
+dA
+= ′ =√
+′
+dxj
+dxj
+n
+
+(21)
+
+x′j − S/n
+d ∥w∥
+dB
+=
+=
+dx′j
+dx′j
+∥w∥
+
+(22)
+
+Critical Finding
+Singularity at ∥w∥ = 0. Equation (22) contains 1/ ∥w∥, which diverges at the equalprice point where all reserves are equal.
+
+This is precisely the operating regime where
+
+stablecoin pools spend most of their time. The regularized form uses:
+
+ ′
+
+ xj − S/n
+dB
+∥w∥
+=
+
+dx′j
+0
+
+if
+if
+
+∥w∥2 ≥ εw
+
+(23)
+
+2
+
+∥w∥ < εw
+
+6 (in WAD2 units). This is mathematically justied: at ∥w∥ = 0, the torus
+
+where εw = 10
+
+′
+
+surface is locally at in the radial direction, so dB/dxj → 0 by L'Hôpital's rule.
+
+2.6.2 Improved Initial Guess
+(0)
+
+= xj − ∆net (assuming 1:1), the marginal price provides a superior
+
+(0)
+
+= xj − ∆net ·
+
+Rather than the naive xj
+initial estimate:
+
+xj
+
+RI − x′i
+,
+RI − xj
+
+(0)
+
+xj
+
+∈ [εmin , xj ]
+
+(24)
+
+This typically reduces convergence from 68 iterations to 34, saving approximately 30,000
+50,000 gas per swap.
+
+2.7 Tick-Crossing Segmentation
+When a swap would move the diagonal projection α past a tick boundary, the trade must be
+
+segmented : partially executed up to the boundary, the tick reclassied (interior↔boundary), the
+consolidated parameters updated, and the remainder of the trade executed in the new regime.
+
+Denition 2.9 (Crossing Condition). After a potential full-segment solve, check:
+norm
+norm
+norm
+kbound,max
+≤ αint
+≤ kint,min
+
+(25)
+
+If violated, the swap crosses a tick boundary and must be segmented.
+The partial input dpartial that brings α exactly to the crossing boundary is found from the
+rst-order approximation:
+
+√
+∆α · n
+dpartial ≈
+,
+1−p
+
+p=
+
+RI − xi
+RI − xj
+
+where ∆α = αcross − αcurrent and p is the instantaneous marginal price.
+Upon crossing, the consolidated parameters update:
+
+ Interior→Boundary: RI ← RI − rt , KB ← KB + kt , WB ← WB + ∥wt ∥
+ Boundary→Interior: RI ← RI + rt , KB ← KB − kt , WB ← WB − ∥wt ∥
+
+(26)
+
+KOAMM: Stylus-Accelerated Implementation
+
+9
+
+2.8 Multi-Output Basket Swaps
+KOAMM extends Orbital with
+
+basket-outPswaps : a user provides token i and receives a weighted
+
+M
+basket of outputs {(jm , wm )}m=1 where
+
+m wm = 1.
+
+Denition 2.10 (Basket Swap). Given input ∆net to token i and output basket {(jm , wm )},
+
+nd scalar t such that:
+
+x′i = xi + ∆net
+
+(27)
+
+x′jm = xjm − t · wm ,
+′
+
+∀m ∈ {1, . . . , M }
+
+F (x ) = 0
+
+(28)
+(29)
+
+The key precomputation reduces the multi-output problem to a scalar Newton solve:
+
+Acoeff =
+
+Bcoeff =
+
+M
+X
+m=1
+M
+X
+
+x j m · wm
+
+(30)
+
+2
+wm
+
+(31)
+
+m=1
+The aggregate updates become functions of the single unknown t:
+
+S ′ (t) = Sbase − t
+
+(32)
+
+′
+
+2
+
+Q (t) = Qbase − 2t Acoeff + t Bcoeff
+
+(33)
+
+where Sbase = S + ∆net and Qbase = Q + ∆net (2xi + ∆net ).
+This is evaluated in O(M ) precomputation followed by O(1) per Newton iteration, making
+basket swaps only marginally more expensive than 2-token swaps.
+
+3
+
+KOAMM Protocol Architecture
+
+3.1 Bond-Gated Listing and Quarantine
+KOAMM introduces a
+
+bond-gated listing mechanism where token issuers post an insurance bond
+
+to an InsuranceVault before their token can be listed in the pool. The bond determines the
+token's reserve cap:
+
+
+cap[T ] = min baseCap + β · bond[T ], TVL/n
+
+(34)
+
+Quarantine is a risk-isolation mechanism: when a token shows sustained depeg behavior, it
+is agged to prevent new inows while allowing existing holders to exit:
+
+ Quarantined: swaps into the quarantined token are blocked; swaps out are permitted.
+ Auto-quarantine: triggered by a geometric TWAP oracle showing sustained deviation
+beyond a congurable threshold over a minimum observation window.
+
+3.2 Distance-Aware Adaptive Fee Model
+KOAMM employs a three-component fee model that increases fees as the pool moves away from
+equilibrium:
+
+fee = min(f0 + f1 · Dpre + f2 · max(0, Dpost − Dpre ), fmax )
+where the
+
+(35)
+
+dispersion metric D measures how far the pool is from equilibrium:
+D=
+
+∥w∥
+S+1
+
+(36)
+
+Kepler Orbital AMM
+
+10
+
+f0 (base fee, paid by all trades), f1 (proportional to current
+imbalance), and f2 (directional surcharge for trades that increase imbalance). The cap fmax =
+0.5 (50%) prevents the fee from exceeding the trade amount.
+The three components are:
+
+Fee (%)
+
+15
+
+f0 only (0.3%)
+f0 + f1 D (10% linear)
++ f2 surcharge (20%, ∆D = 0.05)
+
+10
+
+5
+
+0
+
+0
+
+0.1
+
+0.2
+
+0.3
+Dispersion D
+
+0.4
+
+0.5
+
+Figure 3: Adaptive fee structure as a function of pool dispersion D . The directional surcharge f2
+adds a penalty proportional to ∆D = Dpost − Dpre , discouraging trades that increase imbalance.
+
+3.2.1 Two-Pass Fee Resolution
+The adaptive fee creates a chicken-and-egg problem: the fee depends on Dpost , which isn't known
+until after the solve. KOAMM uses a two-pass approach:
+
+Pass 1: Solve with base fee f0 to obtain approximate post-trade state (S ′ , Q′ )est .
+2. Compute fee: Evaluate (35) using the estimated post-trade dispersion.
+3. Pass 2: Re-solve with the actual fee. The second pass converges in 12 iterations since
+1.
+
+the input is close to the true value.
+
+3.3 Liquidity Provision and Fee Accounting
+LP positions in KOAMM are represented as ERC-6909 multi-token shares, enabling gas-ecient
+multi-asset claims without deploying separate ERC-20 contracts per position.
+Fee distribution follows a proportional-to-liquidity model:
+
+feeGrowthPerTickUnit +=
+
+feeAmount
+
+RI
+
+(37)
+
+Each interior tick t earns feeGrowthPerTickUnit × rt . Boundary ticks (pinned, not actively providing bilateral liquidity) earn zero swap fees, analogous to out-of-range positions in Uniswap v3.
+
+4
+
+Security Audit
+
+This section presents the complete audit of the KOAMM specication, identifying ndings by
+severity (Critical, High, Medium, Low) with recommended remediations.
+
+KOAMM: Stylus-Accelerated Implementation
+
+11
+
+4.1 Severity Summary
+Severity
+
+Count
+
+Critical
+
+4
+
+High
+
+7
+
+Key Findings
+Newton singularity; dynamic-n invalidation; reentrancy; basket cap enforcement
+Quadratic discriminant; initial guess; ash
+loans; fee accounting; EMA manipulation;
+gas at large n; bond slashing
+
+Medium
+
+8
+
+Zero output; deadline; basket convergence;
+quarantine
+
+interaction;
+
+fee
+
+cap;
+
+oracle
+
+pricing; storage packing; sqrt optimization
+
+Low/Info
+
+4
+
+Pool creation validation; token ordering;
+minimum liquidity; view functions
+
+Table 1: Audit ndings summary by severity.
+
+4.2 Critical Findings
+Critical Finding
+C-1: Newton Derivative Singularity at ∥w∥ = 0 (2.6, Eq. 22)
+
+Issue:
+
+When all reserves are equal,
+
+∥w∥ =
+
+p
+Q − S 2 /n = 0, and the derivative
+
+d ∥w∥ /dx′j = (x′j − S/n)/ ∥w∥ is undened. This is the pool's primary operating regime
+for well-balanced stablecoin pools.
+
+Impact: Pool becomes non-functional at or near equilibrium.
+
+Swaps either revert or
+
+produce incorrect output amounts (loss of funds).
+
+Remediation: Implemented as the regularized form (Eq. 23) in the Stylus coprocessor.
+2
+
+The guard operates on ∥w∥
+
+rather than ∥w∥, avoiding the sqrt computation entirely in
+
+′
+
+the singularity region. At ∥w∥ = 0, the torus surface is locally at, so dB/dxj
+
+→ 0 is
+
+mathematically correct (Taylor expansion conrms the derivative contribution from the
+
+∥w∥ term vanishes at the pole).
+
+Critical Finding
+C-2: Dynamic Pool Dimension Invalidates Constants
+√
+
+√
+
+Issue: Tick bounds (Prop. 2.5), normalization constants ( n, 1/n, 1/ n), and boundary geometry are all functions of n.
+
+Any change to n post-deployment invalidates all
+
+precomputed constants, existing tick parameters, and LP position semantics.
+
+Remediation: Pool dimension n is declared immutable at deployment. New tokens ll preallocated empty slots (initialized with xi = 0) without changing n. This is implemented
+in the Solidity shell constructor.
+
+Critical Finding
+C-3: Missing Reentrancy Protection
+
+Issue: The pool holds multiple ERC-20 tokens, some of which may have transfer hooks
+(ERC-777, fee-on-transfer). Without reentrancy guards, a malicious token could re-enter
+
+swapExactIn mid-execution when state is partially updated.
+
+Kepler Orbital AMM
+
+12
+
+Remediation: All external mutative functions carry nonReentrant modier. The Solidity
+shell follows checks-eects-interactions: state updates (reserves, S , Q) complete before
+any token transfers. Fee-on-transfer tokens are handled via balance-before/after pattern.
+
+Critical Finding
+C-4: Basket Swap Cap Enforcement
+
+Issue: For basket-out swaps, post-solve clamping of one output asset breaks user-specied
+weight ratios. Cap constraints must be applied before solving so the solver operates on
+the correctly constrained problem.
+
+Remediation: Cap enforcement occurs pre-solve: effectiveAmountIn = min(amountIn,
+cap[tokenIn] - x[tokenIn]). The solver then operates within cap bounds. Per-token
+reserve oors are checked within each Newton iteration of the basket solver (see 5.5).
+
+4.3 High-Severity Findings
+High Severity
+H-1: Crossing Quadratic May Have No Real Root
+When the pool is heavily imbalanced, the discriminant of the crossing quadratic can be
+negative, meaning the tick boundary is unreachable. The implementation validates the
+discriminant before computing roots and falls back to full within-segment execution.
+
+High Severity
+H-2: Fee Accounting for LP Positions
+Fee
+
+distribution
+
+transitions
+
+uses
+
+between
+
+a
+
+proportional-to-liquidity
+
+interior
+
+and
+
+boundary
+
+model
+
+states
+
+(Eq.
+
+during
+
+a
+
+37).
+
+When
+
+crossing,
+
+the
+
+a
+
+tick
+
+current
+
+feeGrowthPerTickUnit is snapshotted so the position can correctly compute owed fees
+across state transitions.
+
+High Severity
+H-3: EMA Oracle Manipulation Resistance
+Auto-quarantine uses a geometric TWAP over a minimum 30-minute window with at least
+100 observations, rather than a simple EMA. A two-phase quarantine (warning state →
+full quarantine) prevents ash attacks from isolating legitimate assets.
+
+High Severity
+H-4: Balanced Deposit Gas at Large n
+A balanced deposit into an n = 100 pool requires ∼7M gas. The recommendation is to
+cap practical pool size at n ≤ 64 and support lazy balanced deposits via single-token
+entry with virtual balance accounting.
+
+KOAMM: Stylus-Accelerated Implementation
+
+13
+
+High Severity
+H-5: Insurance Vault Bond Slashing Mechanism
+The slashing mechanism is fully specied: governance (or an automated rule based on
+oracle prices) triggers slashBond(token,
+
+lossAmount), converting bond assets into LP
+
+compensation via direct distribution or pool reserve injection.
+
+5
+
+Hybrid SolidityStylus Architecture
+
+5.1 Architecture Decision: Why Hybrid?
+A fully-Stylus KOAMM is technically possible but strategically suboptimal for three reasons.
+
+Ecosystem maturity. The Solidity ecosystem for token interactions is vastly more mature.
+
+ERC-20 safeTransfer patterns, reentrancy guards, and the entire DeFi composability surface
+(routers, aggregators, ash loan receivers) expect Solidity ABIs. Token transfers are I/O-bound
+(SLOAD/SSTORE for balances), not compute-bound, so WASM provides zero gas advantage.
+
+Auditor familiarity. Token custody, access control, and state management is where 90%
+of DeFi exploits occur. Keeping this layer in Solidity means auditors can use standard tooling
+(Slither, Mythril, Certora) without requiring Rust expertise for the security-critical surfaces.
+
+Upgradeability. The Solidity shell uses standard proxy patterns for the periphery, while
+Stylus coprocessors are immutable math engines.
+
+If the Newton solver needs a x, deploy a
+
+new Stylus contract and update the pointer in the shell  no storage migration needed because
+coprocessors are stateless.
+
+KOAMMPool.sol (Solidity)
+
+Token Custody
+ERC-20 transfers
+
+State Management
+reserves, S , Q
+
+Access Control
+Reentrancy Guard
+
+Coprocessor Interface (staticcall / call, ABI-encoded)
+
+OrbitalMath
+(Rust/WASM)
+
+Figure 4:
+
+TickEngine
+(Rust/WASM)
+
+BasketSolver
+(Rust/WASM)
+
+Newton solver
+
+Crossing detect
+
+Multi-output Newton
+
+sqrt, invariant F
+
+Quadratic solve
+
+Weight clamping
+
+price, fee
+
+Tick advancement
+
+Q′ precompute
+
+Pure compute, no state
+
+Pure compute, no state
+
+Pure compute, no state
+
+Hybrid SolidityStylus architecture.
+
+The Solidity shell owns all state and token
+
+interactions. Stylus coprocessors are stateless pure-compute engines called via staticcall.
+
+5.2 Gas Savings Analysis
+Based on Stylus's pricing model (1 EVM gas = 10,000 ink; compute 10100× cheaper; memory
+100500× cheaper), the per-swap savings are:
+
+Kepler Orbital AMM
+
+14
+
+Operation
+
+Solidity Gas Stylus Gas (est.) Savings
+
+Newton iteration (×6)
+Integer sqrt (×6)
+
+F (x) evaluation (×6)
+Crossing quadratic solve
+
+′
+
+Basket Q precompute (M =4)
+
+42,000
+
+4,200
+
+90%
+
+4,800
+
+480
+
+90%
+
+18,000
+
+2,400
+
+87%
+
+8,000
+
+1,200
+
+85%
+
+6,000
+
+900
+
+85%
+
+Cross-contract call overhead
+
+0
+
++2,600
+
+(cost)
+
+ABI encode/decode
+
+0
+
++1,500
+
+(cost)
+
+78,800
+
+13,280
+
+83%
+
+Total compute portion
+
+Pure Solidity
+Hybrid Stylus
+
+1 · 105
+
+2.1 · 105
+
+1.75 · 105
+
+1.65 · 105
+
+2.5 · 105
+1.15 · 105
+
+2
+
+·105
+
+1.8 · 105
+
+1
+
+45,000
+
+Gas Cost
+
+3
+
+2.8 · 105
+
+Table 2: Per-swap gas comparison between pure Solidity and Stylus coprocessor execution.
+
+0
+
+)
+)
+)
+ap
+ing
+(M =3 sket (M =5 uote (view
+en Sw + 1 Cross
+t
+k
+e
+o
+k
+s
+T
+a
+a
+Q
+2
+B
+B
+Swap
+Operation Type
+Figure 5: End-to-end gas comparison across operation types. The largest relative improvement
+occurs on view-call quotes (55% reduction) since they are pure compute with no token transfer
+overhead.
+
+5.3 Coprocessor #1: OrbitalMath
+The core mathematical engine implements the Newton solver, invariant evaluation, marginal
+pricing, and adaptive fee computation  all as pure functions with no storage access.
+
+5.3.1 Solidity Interface
+Listing 1: IOrbitalMath  Stylus coprocessor interface for core math
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+
+interface IOrbitalMath {
+function solveSwap (
+uint256 xi , uint256 xj ,
+uint256 sumX , uint256 sumX2 ,
+uint256 dNet , uint16 n ,
+uint256 rInt , uint256 kBound , uint256 wBound
+) external pure returns (
+uint256 xjPrime , uint256 sumXPrime , uint256 sumX2Prime
+);
+
+KOAMM: Stylus-Accelerated Implementation
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+
+15
+
+function evaluateInvariant (
+uint256 sumX , uint256 sumX2 , uint16 n ,
+uint256 rInt , uint256 kBound , uint256 wBound
+) external pure returns ( int256 fValue , uint256 wNorm );
+function marginalPrice (
+uint256 xi , uint256 xj , uint256 rInt
+) external pure returns ( uint256 price );
+function computeFee (
+uint256 sumX , uint256 sumX2 ,
+uint256 sumXPost , uint256 sumX2Post ,
+uint16 n , uint256 f0 , uint256 f1 , uint256 f2
+) external pure returns ( uint256 fee ) ;
+
+}
+
+5.3.2 Fixed-Point Arithmetic Core
+All arithmetic uses WAD scaling (1e18). The implementation uses 512-bit intermediate precision
+to prevent overow in Q updates:
+Listing 2: WAD-scaled multiplication with 512-bit intermediate
+
+1
+2
+3
+4
+5
+6
+7
+
+const WAD : U256 = U256 :: from_limbs ([1 _000_000_000_000_000_000u64 , 0, 0, 0]) ;
+fn mul_wad (a : U256 , b : U256 ) -> U256 {
+let ( lo , hi ) = a. widening_mul ( b);
+if hi . is_zero () { lo / WAD }
+else { div_512_by_256 (lo , hi , WAD ) }
+}
+The 512-bit division uses binary long division (Knuth's Algorithm D simplied for the WASM
+
+target), ensuring correct results for the rare high-magnitude cases that arise in basket swap Q
+
+′
+
+computations.
+
+5.3.3 Newton Solver Implementation
+The solver runs a maximum of 8 iterations with deterministic gas cost.
+
+Key implementation
+
+details:
+
+Aggregate updates use the factored form (Eq. 9) to avoid squaring large values.
+2
+2. Singularity guard operates on ∥w∥ (Eq. 23), skipping the sqrt in the singular region.
+9
+2
+3. Convergence check: |F | < 10 (in WAD units), veried post-solve with a revert on
+
+1.
+
+failure.
+
+Derivative guard: iteration terminates early if |F ′ | < 103 , indicating a critical point.
+′
+5. Clamping: xj ∈ [εmin , xj ] enforced after every Newton step.
+
+4.
+
+5.4 Coprocessor #2: TickEngine
+Handles orbit-tick boundary crossing detection, segmentation arithmetic, and tick pointer advancement.
+
+5.4.1 Crossing Detection Algorithm
+The engine uses a rst-order approximation of the post-swap α to determine if a tick boundary
+would be violated. The marginal price estimate provides sucient accuracy for crossing detection
+(the exact crossing point is rened during segmentation).
+Listing 3: Tick crossing detection core logic
+
+1
+2
+3
+
+fn detect_crossing (
+alpha_int_norm : U256 , k_int_min_norm : U256 ,
+k_bound_max_norm : U256 ,
+
+Kepler Orbital AMM
+
+16
+
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+
+xi : U256 , xj : U256 , d_net : U256 ,
+r_int : U256 , n: u16 ,
+) -> ( bool , U256 , U256 , bool ) {
+let price_est = div_wad ( r_int - xi - d_net , r_int - xj );
+let amount_out_est = mul_wad ( d_net , price_est ) ;
+let s_delta = if d_net > amount_out_est
+{ d_net - amount_out_est } else { U256 :: ZERO };
+let alpha_post_est = alpha_int_norm
++ mul_wad ( s_delta , inv_sqrt_n );
+
+}
+
+if alpha_post_est < k_bound_max_norm {
+// Boundary -> Interior transition
+let d_partial = compute_partial_to_crossing ( /* ... */ );
+( true , d_partial , k_bound_max_norm , false )
+} else if alpha_post_est > k_int_min_norm {
+// Interior -> Boundary transition
+let d_partial = compute_partial_to_crossing ( /* ... */ );
+( true , d_partial , k_int_min_norm , true )
+} else {
+( false , U256 :: ZERO , U256 :: ZERO , false )
+}
+
+5.4.2 Boundary Orthogonal Radius
+When a tick transitions to boundary state, its orthogonal radius ∥wt ∥ (Eq. 13) is computed for
+the WB consolidation update:
+
+q
+√
+∥wt ∥ = rt2 − (kt − rt n)2
+2
+
+The implementation handles the degenerate case (rt ≤ (kt −rt
+
+(38)
+
+√
+
+n)2 ) by returning zero, indicating
+
+a fully-pinned tick with no orthogonal freedom.
+
+5.5 Coprocessor #3: BasketSolver
+The basket solver implements the multi-output swap (Denition 2.8) with per-token reserve oor
+enforcement within the Newton loop.
+
+5.5.1 Per-Iteration Clamping
+The critical safety mechanism absent from naïve implementations: after each Newton step on t,
+every output token's resulting reserve is checked:
+
+∀m : xjm − t · wm ≥ εmin =⇒ t ≤ min
+m
+
+xjm − εmin
+wm
+
+(39)
+
+This constraint is enforced within the Newton loop, not as a post-solve check, ensuring the
+solver never explores invalid states where a token reserve goes negative.
+
+5.5.2 Derivative Computation
+The basket solver's derivative dF/dt involves:
+
+dS ′
+= −1
+dt
+dQ′
+= −2Acoeff + 2t Bcoeff
+dt
+d ∥w∥
+−Acoeff + t Bcoeff + S ′ /n
+=
+dt
+∥w∥
+
+(40)
+(41)
+
+(regularized as in 2.6)
+
+(42)
+
+KOAMM: Stylus-Accelerated Implementation
+
+17
+
+5.6 Solidity Shell: Integration Layer
+The Solidity shell dispatches to coprocessors via staticcall and owns all mutable state.
+Listing 4: Core swap execution in the Solidity shell (abridged)
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+
+function swapExactIn (
+address tokenIn , address tokenOut ,
+uint256 amountIn , uint256 amountOutMin ,
+address to , uint256 deadline
+) external nonReentrant returns ( uint256 amountOut ) {
+if ( block . timestamp > deadline ) revert Expired () ;
+uint16 i = _validateToken ( tokenIn );
+uint16 j = _validateToken ( tokenOut );
+if ( quarantined [i ]) revert QuarantinedToken () ;
+// Handle fee -on - transfer via balance check
+uint256 balBefore = IERC20 ( tokenIn ). balanceOf ( address ( this ) );
+IERC20 ( tokenIn ). safeTransferFrom ( msg . sender , address ( this ) , amountIn );
+uint256 actualIn = IERC20 ( tokenIn ). balanceOf ( address ( this )) - balBefore ;
+uint256 dWad = _toWad ( actualIn , _decimals ( tokenIn ));
+// Two - pass fee resolution
+uint256 dNetEst = dWad * (1 e18 - f0 ) / 1 e18 ;
+( uint256 xjEst , uint256 sxEst , uint256 sx2Est ) =
+orbitalMath . solveSwap (x[i] , x[j ], sumX , sumX2 , dNetEst , n , rInt , kBound ,
+wBound );
+uint256 fee = orbitalMath . computeFee ( sumX , sumX2 , sxEst , sx2Est , n , f0 , f1 , f2 );
+
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+
+6
+
+uint256 dNet = dWad * (1 e18 - fee ) / 1 e18 ;
+( uint256 xjPrime , uint256 sxFinal , uint256 sx2Final ) =
+orbitalMath . solveSwap (x[i] , x[j ], sumX , sumX2 , dNet , n , rInt , kBound , wBound )
+;
+// Effects before interactions
+uint256 outWad = x[j] - xjPrime ;
+if ( outWad == 0) revert ZeroOutput () ;
+if (x[ i] + dNet > cap [i ]) revert CapExceeded () ;
+x[i ] = x[i] + dNet ; x[j] = xjPrime ;
+sumX = sxFinal ; sumX2 = sx2Final ;
+
+}
+
+amountOut = _fromWad ( outWad , _decimals ( tokenOut ));
+if ( amountOut < amountOutMin ) revert Slippage () ;
+IERC20 ( tokenOut ). safeTransfer ( to , amountOut );
+emit Swap ( tokenIn , tokenOut , actualIn , amountOut , to ) ;
+
+Performance Analysis
+
+6.1 End-to-End Gas Targets
+Operation
+Simple 2-token swap
+Swap with 1 crossing
+Basket-out (M =3)
+Basket-out (M =5)
+Mint (balanced, n=8)
+Quote (view call)
+
+Pure Solidity Hybrid Stylus
+∼180,000
+∼250,000
+∼280,000
+∼350,000
+∼300,000
+∼100,000
+
+∼115,000
+∼165,000
+∼175,000
+∼210,000
+∼280,000
+∼45,000
+
+Target
+<120,000
+<170,000
+<180,000
+<220,000
+<290,000
+<50,000
+
+Table 3: End-to-end gas targets on Arbitrum One.
+
+Mint/burn operations are dominated by O(n) ERC-20 token transfers, so Stylus provides less
+relative improvement. Quotes (pure compute, no state changes) see the largest relative improve-
+
+Kepler Orbital AMM
+
+18
+
+ment.
+
+6.2 WASM Binary Size and Activation
+Coprocessor WASM Size (est.) Activation Cost (est.)
+OrbitalMath
+
+1525 KB
+
+TickEngine
+
+812 KB
+
+BasketSolver
+
+1218 KB
+
+∼0.05 ETH
+∼0.03 ETH
+∼0.04 ETH
+
+Table 4: WASM binary sizes with opt-level
+
+= "z" and LTO enabled.
+
+6.3 Cross-VM Call Optimization
+The two-pass fee resolution requires three cross-VM calls (two solveSwap + one computeFee),
+
+costing ∼7,800 gas in overhead. This can be reduced to a single call via a combined solveSwapWithFee
+endpoint that performs both passes internally, saving ∼5,200 gas.
+
+|F | (log scale, WAD2 )
+
+6.4 Newton Convergence Prole
+Balanced, marginal-price guess
+Balanced, naïve 1:1 guess
+Imbalanced (2× skew)
+
+1013
+
+Convergence threshold
+
+107
+
+101
+0
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+Newton Iteration
+Figure 6:
+
+Newton convergence proles.
+
+The marginal-price initial guess (Eq. 24) saves 23
+
+iterations compared to the naïve 1:1 assumption, translating to ∼30,000 gas savings per swap.
+
+7
+
+Deployment Architecture and Testing
+
+7.1 Contract Deployment Order
+OrbitalMath (Rust → WASM → Stylus activation via CacheManager)
+2. TickEngine (Rust → WASM → Stylus activation)
+3. BasketSolver (Rust → WASM → Stylus activation)
+4. InsuranceVault (Solidity, Foundry)
+5. KOAMMPool (Solidity, constructor takes coprocessor addresses)
+6. KOAMMRouter (Solidity, periphery: zaps, basket routing, multicall)
+1.
+
+KOAMM: Stylus-Accelerated Implementation
+
+19
+
+7.2 Cargo Workspace Structure
+koamm-stylus/
+crates/
+orbital-math/
+
+Newton solver, invariant, price, fee
+
+tick-engine/
+
+Crossing detection, segmentation
+
+basket-solver/
+
+Multi-output Newton, weight clamping
+
+koamm-math-core/
+
+Shared WAD math: mul, div, sqrt, div512
+
+contracts/
+src/KOAMMPool.sol
+src/KOAMMRouter.sol
+src/interfaces/
+test/
+reference/
+orbital_math.py
+
+Solidity shell (Foundry)
+
+Arbitrary-precision ground truth
+
+Figure 7: Cargo workspace and project structure.
+
+7.3 Testing Strategy
+The testing strategy spans four layers of increasing scope:
+
+Unit tests (Rust, native): Each crate includes #[cfg(test)] modules using the Stylus
+
+TestVM framework. Key properties tested: WAD arithmetic roundtrip, sqrt precision bounds,
+Newton convergence within MAX_ITER, invariant preservation post-solve, monotonicity of output
+P
+with input, and basket conservation (
+outputs = t ≤ ∆net ).
+
+Integration tests (Foundry + Stylus devnode): Run against a local Arbitrum devnode
+
+with Stylus enabled. The full Solidity shell dispatches to deployed WASM coprocessors, testing
+the complete cross-VM call path.
+
+Dierential tests (Python reference): An arbitrary-precision Python implementation serves
+
+as ground truth. 10,000+ random valid pool states are tested, with tolerance of 1 bps for rounding dierences between WAD and Python's Decimal arithmetic.
+
+Fuzz testing (Foundry stateful): Stateful invariant tests verify that |F (x′ )| < 1012 after
+
+every swap, reserves never reach zero, and caps are never exceeded, across randomized sequences
+of swaps, mints, burns, and tick crossings.
+
+7.4 Arbitrum-Specic Considerations
+Sequencer interaction. The centralized sequencer eliminates traditional MEV but introduces
+sequencer-ordering risk.
+
+The quarantine TWAP window accounts for sequencer downtime to
+
+prevent stale observations from triggering false quarantines.
+
+L1 data costs. Arbitrum's L1 calldata/blob cost dominates gas for large basket swaps.
+
+Basket specications should be encoded as pre-registered presets rather than full arrays per
+transaction.
+
+WASM caching. Stylus contracts must be activated before rst use. The CacheManager
+
+provides persistent caching for high-value pools. If a coprocessor falls out of cache during lowusage periods, the rst swap after re-activation costs 25× more due to JIT compilation.
+
+Kepler Orbital AMM
+
+20
+
+Fraud proof compatibility. The deterministic Newton solver (xed iteration count, no
+oating point, pure integer math) is inherently fraud-proof-friendly. No non-deterministic operations exist in any coprocessor.
+
+8
+
+Implementation Remediation Audit
+
+The Fueki OrbitalPool.sol and OrbitalFactory.sol contracts implement a production Solidity realization of the KOAMM specication. This section audits the remediation claims against
+the original ndings (4), classifying each into one of three categories:
+(the root cause is addressed),
+
+Properly Resolved
+
+Partially Resolved (symptom-level mitigation present but root
+Resolved by Scope Limitation (the problematic code path
+
+cause treatment incomplete), or
+
+is removed entirely, which is acceptable for a v1 deployment but represents a feature gap relative
+to the full Orbital specication).
+
+8.1 Critical Finding Remediation Assessment
+
+ID
+C-1
+C-2
+C-3
+C-4
+Table 5:
+
+Original Finding
+Newton singularity
+at ∥w∥ = 0
+Dynamic n invalidates constants
+Reentrancy risk
+Basket cap pre-solve
+
+Claimed Remediation
+ZeroOutput
+guards
+and
+reserve-oor
+checks
+Fixed at init; factory
+validates
+nonReentrant + CEI
+pattern
+Caps enforced before
+solve
+
+Critical nding remediation assessment.
+
+Verdict
+Partial
+
+Required Action
+Add
+εw regularization
+
+Resolved
+
+None
+
+Resolved
+
+None
+
+Resolved
+
+None
+
+Three of four are properly resolved; C-1
+
+requires the regularized derivative from the Stylus coprocessor specication.
+
+Critical Finding
+C-1 Remediation Gap: ZeroOutput Guards vs. Derivative Regularization
+The
+
+implementation
+
+addresses
+
+the
+
+Newton
+
+(ZeroOutput revert, reserve-oor clamping).
+they do not x the
+
+singularity
+
+with
+
+While these prevent
+
+output-level
+
+guards
+
+exploitable outputs,
+
+root cause : the derivative d ∥w∥ /dx′j = (x′j − S/n)/ ∥w∥ still diverges
+
+as ∥w∥ → 0, causing the Newton solver to produce numerically unstable intermediate
+steps before the guard catches the bad output.
+
+Failure mode: In a well-balanced stablecoin pool (the dominant operating regime),
+∥w∥ is small. A moderate-sized swap (>0.1% of pool TVL) can push the solver through
+the singularity region during Newton iteration, causing oscillation or convergence to the
+wrong root. The ZeroOutput guard then reverts the transaction, making the pool appear
+non-functional for legitimate swaps near equilibrium.
+
+Required x: The Stylus coprocessor (5.3) implements the correct regularization:
+ ′
+
+ xj − S/n
+dB
+∥w∥
+=
+
+dx′j
+0
+
+if
+
+∥w∥2 ≥ εw
+
+if
+
+∥w∥2 < εw
+
+This must be back-ported to the pure-Solidity path as well, using MIN_W_SQ
+the threshold.
+
+The guard on ∥w∥
+
+2
+
+= 1e6 as
+
+(not ∥w∥) avoids the sqrt computation entirely in
+
+KOAMM: Stylus-Accelerated Implementation
+
+21
+
+the singular region. The mathematical justication is that at ∥w∥ = 0 the torus surface
+
+′
+
+is locally at in the radial direction, so the B · dB/dxj contribution to F
+
+′ vanishes by
+
+L'Hôpital's rule regardless of the individual terms.
+
+Concrete Solidity patch:
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+
+uint256 wSq = Q_ > sSqOverN ? Q_ - sSqOverN : 0;
+uint256 w;
+int256 dBdxj ;
+if ( wSq < MIN_W_SQ ) {
+w = sqrt ( MIN_W_SQ ); // clamped floor
+dBdxj = 0;
+// surface is flat here
+} else {
+w = sqrt ( wSq );
+dBdxj = int256 ( divWad ( xjPrime - mu , w)); // normal derivative
+}
+
+8.2 High-Severity Remediation Assessment
+
+ID
+H-1
+H-2
+H-3
+H-4
+H-5
+H-6
+H-7
+
+Original Finding
+Crossing quadratic
+no real root
+Initial
+guess
+fragility
+
+Claimed Remediation
+Removed from active
+path
+Avoids iterative mechanics
+
+Verdict
+Scope limit
+
+Flash swap support
+
+Callback + repay verication
+Observed-amount
+tracking
+
+Resolved
+
+Two-phase quarantine
++ TWAP
+Factory caps at n ≤ 8
+Deposit + slash controls
+
+Resolved
+
+Per-tick-unit distribution needed for
+concentrated LP
+None
+
+Resolved
+Resolved
+
+None
+None
+
+LP fee accounting
+EMA manipulation
+Large-n gas
+Bond slashing
+
+Assessment
+v1 acceptable; v2
+requires tick system
+Same;
+marginalprice guess needed
+for v2
+None
+
+Scope limit
+
+Partial
+
+Table 6: High-severity remediation assessment.
+
+High Severity
+H-1/H-2 Scope Limitation: Single-Tick Sphere AMM
+The removal of tick-crossing mechanics means the v1 implementation operates as a
+
+single-
+
+tick Sphere AMM, not a full Orbital concentrated-liquidity AMM. This is a defensible engineering decision: the single-tick regime avoids the crossing quadratic entirely, eliminates
+the tick bitmap complexity, and still delivers correct swap execution within one liquidity
+regime.
+However, this has material implications for liquidity eciency:
+
+without concentrated-
+
+liquidity ticks, LPs cannot express price-range preferences, and the pool's capital eciency
+is limited to that of a single Sphere AMM. The v2 roadmap must include:
+1. Tick bitmap and traversal (Uniswap v3-style two-level bitmap)
+2. Crossing segmentation with the rst-order partial-amount estimator (Eq. 26)
+3. Consolidation parameter updates on tick transitions (2.7)
+4. The marginal-price initial guess (Eq. 24) to reduce Newton iterations from 68 to
+34
+The Stylus coprocessors (5.4) are designed for this upgrade path: the TickEngine WASM
+
+Kepler Orbital AMM
+
+22
+
+contract implements crossing detection and boundary computation, and the Solidity
+shell's pointer-based dispatch enables deployment without storage migration.
+
+High Severity
+H-4 Gap: Fee Accounting Model
+The current implementation uses aggregate accumulatedFees tracking, which is sucient
+for single-tick pools where all liquidity is uniformly active. However, when concentratedliquidity ticks are introduced (v2), fees must be distributed proportional to each tick's
+liquidity share:
+
+feeGrowthPerTickUnit +=
+
+feeAmount
+
+RI
+
+,
+
+tickt .earned = feeGrowthPerTickUnit × rt
+
+The current model should be tagged as v1-scope and the per-tick accumulator architecture
+should be designed now to avoid a storage migration later.
+
+Recommendation: reserve
+
+storage slots for per-tick fee growth state even if unused in v1.
+
+8.3 Medium and Low Finding Assessment
+
+All eight medium ndings (M-1 through M-8) and four low/info ndings (L-1 through L-4) are
+
+properly resolved in the implementation:
+
+ID Finding
+Status
+M-1 Zero-output guard
+Resolved: explicit ZeroOutput revert
+M-2 Deadline enforcement Resolved: checked on all mutative actions
+M-3 Basket convergence
+Resolved: deterministic per-leg checks
+M-4 Quarantine interaction Resolved: inow blocked, exit permitted
+M-5 Fee cap
+Resolved: bounded by MAX_FEE_BPS
+M-6 Oracle pricing interface Resolved: getImpliedPrice exposed
+M-7 Storage/control clarity Resolved: events + risk control arrays
+M-8 Sqrt/path stability
+Resolved: bounded deterministic guards
+L-1 Pool creation validation Resolved: count, zero-addr, duplicate checks
+L-2 Token ordering
+Resolved: canonical sort in factory
+L-3 Minimum liquidity lock Resolved: MINIMUM_LIQUIDITY enforced
+L-4 View interfaces
+Resolved: full quote + risk query API
+Table 7: Medium and low nding remediation  all properly resolved.
+
+KOAMM: Stylus-Accelerated Implementation
+
+23
+
+8.4 Implementation Maturity Assessment
+
+Core invariant (C-2,C-3)
+
+100%
+
+Reentrancy + CEI (C-3)
+
+100%
+
+Cap enforcement (C-4)
+
+100%
+
+Flash swap (H-3)
+
+100%
+
+Quarantine 2-phase (H-5)
+
+100%
+
+Insurance/slashing (H-7)
+Tick system (H-1,H-2)
+
+80%
+20%
+
+Newton regularization (C-1)
+
+60%
+Resolved
+
+Partial
+
+Figure 8: Implementation maturity by audit nding area.
+
+Scope limited
+
+The tick system (H-1/H-2) is the
+
+largest feature gap, intentionally deferred to v2. Newton regularization (C-1) requires the specic
+
+εw -guard from the Stylus coprocessor.
+
+8.5 Remediation Summary and Remaining Work Items
+18 are fully resolved, 2 are partially resolved (C-1 Newton
+regularization, H-4 fee accounting), and 3 are resolved by scope limitation (H-1, H-2 tick
+Of the 23 total audit ndings:
+
+mechanics, and the associated marginal-price initial guess). The implementation is suitable for
+a v1 deployment as a single-tick Sphere AMM with the following mandatory pre-deployment
+actions:
+1.
+
+Back-port C-1 regularization from the Stylus OrbitalMath coprocessor into the pureSolidity Newton path.
+
+2.
+
+Reserve storage slots for per-tick fee growth accumulators (H-4) to avoid v2 migration
+friction.
+
+3.
+
+Document the v1 scope in user-facing materials: the pool operates as a single-tick
+Sphere AMM with uniform liquidity; concentrated-liquidity ticks are a v2 feature.
+
+The Stylus coprocessor architecture (5) is designed specically to enable the v1→v2 transition without storage migration or LP disruption.
+
+8.6 Updated Interface Surface
+The implementation now exposes the full recommended interface from Appendix B, plus additional operational controls:
+
+Kepler Orbital AMM
+
+24
+
+Function
+
+Category Audit Ref
+
+quoteSwapExactIn(address,address,uint256)
+quoteBasketOut(address,address[],uint256[],uint256)
+flashSwap(address,address,uint256,uint256,address,bytes)
+isQuarantined(address)
+getCap(address)
+getImpliedPrice(address,address)
+getConsolidationState()
+setTokenCap(address,uint256)
+setReserveFloor(address,uint256)
+setQuarantineState(address,uint8)
+depositInsuranceBond(address,uint256)
+slashBond(address,uint256,address,bool)
+
+Quoting
+Quoting
+Flash
+Risk query
+Risk query
+Risk query
+Risk query
+Governance
+Governance
+Risk control
+Insurance
+Insurance
+
+L-4
+L-4
+H-3
+M-4
+M-6
+M-6
+L-4
+C-4
+M-1
+H-5
+H-7
+H-7
+
+Table 8: Complete updated interface surface mapped to audit ndings.
+
+9
+
+Migration Path
+
+9.1 v1 to v2: Adding Concentrated Liquidity
+The v1 implementation operates as a single-tick Sphere AMM. The migration to full Orbital
+concentrated liquidity (v2) follows this sequence:
+1.
+
+Deploy TickEngine Stylus coprocessor (5.4) with crossing detection and boundary computation.
+
+2.
+
+Add tick bitmap storage to KOAMMPool.sol (new storage slots, no conict with existing
+layout).
+
+3.
+
+Update swap path to check crossing condition (Eq. 25) via staticcall to TickEngine
+before executing the Newton solve.
+
+4.
+
+Implement consolidation updates for tick transitions (interior↔boundary) with the
+parameter update rules from 2.7.
+
+5.
+6.
+
+Activate per-tick fee accumulators using the reserved storage slots.
+Deploy updated KOAMMPool via proxy upgrade pattern (no LP position disruption).
+
+9.2 Solidity to Hybrid Stylus
+If the pure-Solidity v1 is deployed rst, migrating the compute layer to Stylus is mechanical:
+1. Extract the Newton solver from KOAMMPool.sol into a standalone Solidity library.
+2. Verify the Rust implementation produces identical outputs for 10,000+ random inputs via
+dierential testing against a Python reference (7).
+3. Deploy the Rust coprocessor and activate via CacheManager.
+4. Update KOAMMPool.sol to call the coprocessor instead of the internal library.
+5. Run the full Foundry test suite against both implementations.
+6. A/B test in production:
+
+two pool deployments, same parameters, one calling Solidity
+
+math, one calling Stylus math. Compare gas costs empirically before committing.
+The Solidity shell's interface to the coprocessor is identical regardless of whether the target
+is a Solidity library or a Stylus WASM contract, enabling seamless migration.
+
+10
+
+Conclusion
+
+The KOAMM specication, when augmented with the audit remediations and Stylus acceleration
+described in this paper, represents a production-viable multi-asset stablecoin AMM deployed in
+two phases.
+
+KOAMM: Stylus-Accelerated Implementation
+
+25
+
+v1: Single-Tick Sphere AMM. The current Solidity implementation resolves 18 of 23
+audit ndings outright, with 2 partially resolved and 3 deferred to v2 by intentional scope
+limitation.
+
+The single mandatory pre-deployment action is back-porting the
+
+εw -regularized
+
+Newton derivative (C-1) from the Stylus coprocessor into the pure-Solidity path. With this x,
+the v1 pool is production-safe for uniform-liquidity multi-stablecoin pools with up to 8 tokens,
+featuring bond-gated listing, two-phase quarantine, ash swaps, adaptive fees, and insurance
+slashing.
+
+v2: Full Orbital Concentrated Liquidity. The Stylus coprocessor architecture (OrbitalMath,
+TickEngine, BasketSolver) is implementation-ready for the v2 upgrade that adds orbit-tick
+boundaries, crossing segmentation, and per-tick fee accounting. The hybrid SolidityStylus design achieves an estimated 83% reduction in compute gas and 3040% reduction in total swap
+cost, making KOAMM competitive with established AMMs on Arbitrum One.
+
+Auditability. The separation of concerns  Solidity for security-critical token handling,
+
+Rust/WASM for mathematical computation  allows each layer to be audited with its native
+tooling. The stateless, pure-function nature of the coprocessors makes them trivially veriable
+as mathematical functions.
+
+Upgradeability. Pointer-based coprocessor dispatch and the v1→v2 storage-compatible
+
+upgrade path allow mathematical improvements to be deployed without LP position disruption.
+The A/B testing capability (identical interface to Solidity library vs. Stylus WASM target)
+enables empirical gas validation before production commitment.
+
+A
+
+Complete Newton Solver Pseudocode
+Listing 5: Corrected Newton solver with all audit remediations
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+
+function solveSwap (i , j , dNet , rInt , kBound , wBound , n) -> xjPrime :
+// Pre - update : apply input
+xi_new = x[i ] + dNet
+S0 = sumX + dNet
+Q0 = sumX2 + dNet * ( xi_new + x[i ]) // factored form
+// Marginal - price initial guess ( Audit H -2)
+p = ( rInt - xi_new ) / ( rInt - x[j ])
+xjPrime = clamp (x [j] - dNet * p , MIN_RESERVE , x[j ])
+// Newton iteration ( deterministic , max 8)
+for iter in 0.. MAX_ITER :
+S = S0 - x[ j] + xjPrime
+Q = Q0 + ( xjPrime - x[j ]) * ( xjPrime + x[j ])
+alpha = S / sqrt (n )
+w_sq = Q - S*S/ n
+// Singularity guard ( Audit C -1)
+if w_sq < MIN_W_SQ :
+w = sqrt ( MIN_W_SQ )
+else :
+w = sqrt ( w_sq )
+A = alpha - kBound - rInt * sqrt (n )
+B = w - wBound
+F = A*A + B *B - rInt * rInt
+if |F| < CONVERGENCE_THRESHOLD : break
+dA = 1/ sqrt (n)
+if w_sq < MIN_W_SQ :
+dB = 0 // regularized : flat surface
+else :
+dB = ( xjPrime - S/n) / w
+Fprime = 2* A * dA + 2* B * dB
+
+// factored
+
+Kepler Orbital AMM
+
+26
+
+if | Fprime | < EPSILON : break
+
+38
+39
+40
+41
+42
+43
+
+xjPrime = clamp ( xjPrime - F/ Fprime , MIN_RESERVE , x[ j ])
+require (| F| < CONVERGENCE_THRESHOLD , " InvariantNotSolved ")
+return xjPrime
+
+B
+
+Recommended Interface Additions
+Listing 6: Additional interface functions from audit recommendations
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+
+C
+
+interface IKOAMMPool {
+// Flash swap ( Audit H -3)
+function flashSwap (
+address tokenIn , address tokenOut ,
+uint256 amountOut , uint256 maxAmountIn ,
+address callback , bytes calldata data
+) external returns ( uint256 amountIn );
+// Quoting ( Audit L -4)
+function quoteSwapExactIn (
+address tokenIn , address tokenOut , uint256 amountIn
+) external view returns ( uint256 amountOut , uint256 feeAmount ) ;
+function quoteBasketOut (
+address tokenIn , address [] calldata tokenOut ,
+uint256 [] calldata bpsOut , uint256 amountIn
+) external view returns ( uint256 [] memory amountOut , uint256 feeAmount );
+// Risk state queries
+function isQuarantined ( address token ) external view returns ( bool );
+function getCap ( address token ) external view returns ( uint256 );
+function getImpliedPrice ( address a , address b ) external view returns ( uint256 );
+function getConsolidationState () external view returns (
+uint256 rInt , uint256 kBound , uint256 wBound ,
+int24 kIntMinTick , int24 kBoundMaxTick
+);
+
+}
+
+interface IKOAMMFlashCallback {
+function koammFlashCallback (
+address tokenIn , uint256 amountIn ,
+uint256 feeAmount , bytes calldata data
+) external ;
+}
+
+Gas Optimization Checklist
+# Optimization
+
+Gas Saved Priority
+∼6,240
+∼3,000
+∼5,200
+∼4,000
+
+1
+
+Pack consolidation state into 2 slots (from 5)
+
+2
+
+Transient storage (EIP-1153) for Newton intermediates
+
+3
+
+Combined solveSwapWithFee coprocessor call
+
+4
+
+Track ∥w∥
+
+5
+
+Bitmap compression for large tick ranges
+
+Variable
+
+Low
+
+6
+
+Pre-registered basket presets (L1 calldata savings)
+
+Variable
+
+Medium
+
+7
+
+CacheManager persistent registration
+
+One-time
+
+High
+
+2
+
+instead of ∥w∥ in Newton loop
+
+Table 9: Gas optimization checklist with estimated savings.
+
+High
+Medium
+High
+Medium
+
+KOAMM: Stylus-Accelerated Implementation
+
+D
+
+27
+
+v1 Pre-Deployment Checklist
+
+# Item
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+Table 10:
+
+Back-port εw -regularized Newton derivative (C-1)
+Verify ZeroOutput guard covers all solver edge cases
+Conrm nonReentrant on all mutative externals
+Conrm pre-solve cap enforcement in basket path
+Verify fee-on-transfer balance-di accounting
+Verify two-phase quarantine state machine (30m, 100 obs)
+Flash swap callback repayment verication
+Insurance bond slash disbursement tested
+Factory: canonical sort, duplicate rejection, count bound
+Minimum liquidity lock active
+Reserve storage slots for v2 per-tick fee accumulators
+Document v1 scope (single-tick, no concentrated LP)
+Dierential test vs. Python reference (≥10,000 states)
+Fuzz test invariant preservation across n ∈ {2, 3, 5, 8}
+
+v1 pre-deployment checklist.
+
+Blocking? Status
+Yes
+Yes
+Yes
+Yes
+High
+High
+High
+High
+Medium
+Medium
+High
+Medium
+High
+High
+
+Open
+Done
+Done
+Done
+Done
+Done
+Done
+Done
+Done
+Done
+Open
+Open
+Open
+Open
+
+Item 1 is the only critical blocker; items 1114 are
+
+recommended before mainnet.
+
+E
+
+Complete Remediation Ledger
+
+For reference, the complete nding-by-nding remediation status across all 23 audit items:
+
+ID
+
+Finding
+
+Remediation
+
+Verdict
+
+Phase
+
+C-1
+
+Newton singularity ∥w∥ = 0
+
+Partial
+
+v1 blocker
+
+C-2
+
+Dynamic n invalidation
+
+Guards
+present;
+εw regularization needed
+Immutable at init; factory validates
+nonReentrant + CEI pattern
+Pre-solve enforcement
+
+Resolved
+
+v1
+
+Resolved
+Resolved
+
+v1
+v1
+
+Scope limit
+Scope limit
+
+v2
+v2
+
+Resolved
+Partial
+
+v1
+v2
+
+Resolved
+
+v1
+
+Resolved
+Resolved
+
+v1
+v1
+
+ZeroOutput revert
+
+Resolved
+Resolved
+Resolved
+Resolved
+Resolved
+Resolved
+Resolved
+Resolved
+
+v1
+v1
+v1
+v1
+v1
+v1
+v1
+v1
+
+Count, zero-addr, duplicate
+checks
+Canonical sort in factory
+MINIMUM_LIQUIDITY lock
+Full quote + risk query API
+
+Resolved
+
+v1
+
+Resolved
+Resolved
+Resolved
+
+v1
+v1
+v1
+
+C-3
+C-4
+H-1
+H-2
+
+Reentrancy
+Basket cap pre-solve
+Crossing quadratic
+Initial guess fragility
+
+H-4
+
+Flash swap
+Fee accounting
+
+H-5
+
+EMA manipulation
+
+H-3
+
+H-6
+H-7
+
+Large-n gas
+Bond slashing
+
+M-8
+
+Zero output
+Deadline
+Basket convergence
+Quarantine interaction
+Fee cap
+Oracle pricing
+Storage clarity
+Sqrt stability
+
+L-1
+
+Pool creation validation
+
+M-1
+M-2
+M-3
+M-4
+M-5
+M-6
+M-7
+
+L-2
+L-3
+L-4
+
+Token ordering
+Minimum liquidity
+View interfaces
+
+Removed from v1 path
+Avoided in v1; marginal-price
+for v2
+Callback + repay verication
+Aggregate tracking; per-tick
+for v2
+Two-phase quarantine +
+TWAP
+Factory caps n ≤ 8
+Deposit + slash + disburse
+Enforced on mutatives
+Deterministic per-leg checks
+Block inow, permit exit
+MAX_FEE_BPS bound
+getImpliedPrice API
+Events + risk control arrays
+Bounded deterministic guards
+
+Table 11: Complete remediation ledger: 18 resolved, 2 partial, 3 scope-limited.
+
+Kepler Orbital AMM
+
+28
+
+References
+[1] Paradigm, Orbital: Concentrated Liquidity in Higher Dimensions, 2025. https://www.
+
+paradigm.xyz/2025/06/orbital
+
+[2] H. Adams, N. Zinsmeister, M. Salem, R. Keefer, D. Robinson, Uniswap v3 Core, 2021.
+
+https://app.uniswap.org/whitepaper-v3.pdf
+[3] Ochain Labs, A Gentle Introduction to Stylus, Arbitrum Documentation, 2024. https:
+
+//docs.arbitrum.io/stylus/gentle-introduction
+
+[4] Ethereum Improvement Proposal 6909, Minimal Multi-Token Interface.
+
+ethereum.org/EIPS/eip-6909
+[5] OpenZeppelin,
+
+Security:
+
+ReentrancyGuard,
+
+Contracts
+
+openzeppelin.com/contracts/4.x/api/security
+
+4.x.
+
+https://eips.
+https://docs.
+
+[6] OWASP, Smart Contract Top 10  SC08: Reentrancy Attacks, 2026. https://owasp.
+
+org/www-project-smart-contract-top-10/
+
+[7] Orbswap, Lite Paper, 2025. https://orbswap.org/lite-paper
+
+
