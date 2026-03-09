@@ -11,7 +11,7 @@ contract OrbitalMathTest is Test {
         math = new OrbitalMath();
     }
 
-    function testSolveSwapNearEquilibriumWithRegularization() external {
+    function testSolveSwapNearEquilibriumWithRegularization() external view {
         uint256 xi = 1_000_000e18;
         uint256 xj = 1_000_000e18;
         uint16 n = 3;
@@ -30,7 +30,7 @@ contract OrbitalMathTest is Test {
         assertGt(sx2Prime, 0);
     }
 
-    function testComputeFeeDirectionalPenalty() external {
+    function testComputeFeeDirectionalPenalty() external view {
         uint16 n = 3;
         uint256 sumX = 3_000_000e18;
         uint256 sumX2 = 3 * (1_000_000e18 * 1_000_000e18);

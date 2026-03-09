@@ -18,4 +18,5 @@ pub enum MathError {
     InvalidDimension,
     InvalidInput,
     InvalidBasket,
+    InvariantNotSolved,
 }

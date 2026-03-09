@@ -12,6 +12,8 @@ contract KOAMMRouter {
 
     error DeadlineExpired();
     error ApproveFailed();
+    error InvalidPath();
+    error Slippage();
 
     function swapExactIn(
         address pool,
@@ -28,6 +30,30 @@ contract KOAMMRouter {
         _forceApprove(tokenIn, pool, amountIn);
 
         amountOut = IKOAMMPool(pool).swapExactIn(tokenIn, tokenOut, amountIn, amountOutMin, to, deadline);
+    }
+
+    function swapExactInMultiHop(
+        address[] calldata pools,
+        address[] calldata path,
+        uint256 amountIn,
+        uint256 amountOutMin,
+        address to,
+        uint256 deadline
+    ) external returns (uint256 amountOut) {
+        if (block.timestamp > deadline) revert DeadlineExpired();
+        if (pools.length == 0 || path.length != pools.length + 1) revert InvalidPath();
+
+        IERC20Minimal(path[0]).safeTransferFrom(msg.sender, address(this), amountIn);
+
+        uint256 currentAmountIn = amountIn;
+        for (uint256 i = 0; i < pools.length; ++i) {
+            address recipient = i + 1 == pools.length ? to : address(this);
+            _forceApprove(path[i], pools[i], currentAmountIn);
+            amountOut = IKOAMMPool(pools[i]).swapExactIn(path[i], path[i + 1], currentAmountIn, 1, recipient, deadline);
+            currentAmountIn = amountOut;
+        }
+
+        if (amountOut < amountOutMin) revert Slippage();
     }
 
     function swapExactInBasketOut(
@@ -67,6 +93,26 @@ contract KOAMMRouter {
         returns (uint256 amountOut, uint256 feeAmount)
     {
         return IKOAMMPool(pool).quoteSwapExactIn(tokenIn, tokenOut, amountIn);
+    }
+
+    function quoteExactInMultiHop(address[] calldata pools, address[] calldata path, uint256 amountIn)
+        external
+        view
+        returns (uint256[] memory amountOutByHop, uint256[] memory feeAmountByHop)
+    {
+        if (pools.length == 0 || path.length != pools.length + 1) revert InvalidPath();
+
+        amountOutByHop = new uint256[](pools.length);
+        feeAmountByHop = new uint256[](pools.length);
+
+        uint256 currentAmountIn = amountIn;
+        for (uint256 i = 0; i < pools.length; ++i) {
+            (uint256 amountOut, uint256 feeAmount) =
+                IKOAMMPool(pools[i]).quoteSwapExactIn(path[i], path[i + 1], currentAmountIn);
+            amountOutByHop[i] = amountOut;
+            feeAmountByHop[i] = feeAmount;
+            currentAmountIn = amountOut;
+        }
     }
 
     function quoteBasketOut(

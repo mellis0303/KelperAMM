@@ -106,6 +106,6 @@ contract TickEngine is ITickEngine {
     }
 
     function _sqrtN(uint16 n) internal pure returns (uint256) {
-        return WadMath.sqrt(uint256(n) * WAD);
+        return WadMath.sqrt(uint256(n) * WAD * WAD);
     }
 }

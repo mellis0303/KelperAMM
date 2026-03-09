@@ -38,6 +38,8 @@ abstract contract ERC6909 {
     }
 
     function _transfer(address caller, address from, address to, uint256 id, uint256 amount) internal {
+        _beforeTokenTransfer(caller, from, to, id, amount);
+
         if (caller != from && !isOperator[from][caller]) {
             uint256 allowed = allowance[id][from][caller];
             if (allowed < amount) revert InsufficientAllowance();
@@ -55,15 +57,19 @@ abstract contract ERC6909 {
         }
 
         emit Transfer(caller, from, to, id, amount);
+        _afterTokenTransfer(caller, from, to, id, amount);
     }
 
     function _mint(address to, uint256 id, uint256 amount) internal {
+        _beforeTokenTransfer(msg.sender, address(0), to, id, amount);
         _totalSupply[id][address(0)] += amount;
         balanceOf[id][to] += amount;
         emit Transfer(msg.sender, address(0), to, id, amount);
+        _afterTokenTransfer(msg.sender, address(0), to, id, amount);
     }
 
     function _burn(address from, uint256 id, uint256 amount) internal {
+        _beforeTokenTransfer(msg.sender, from, address(0), id, amount);
         uint256 fromBalance = balanceOf[id][from];
         if (fromBalance < amount) revert InsufficientBalance();
 
@@ -73,9 +79,20 @@ abstract contract ERC6909 {
         }
 
         emit Transfer(msg.sender, from, address(0), id, amount);
+        _afterTokenTransfer(msg.sender, from, address(0), id, amount);
     }
 
     function totalSupply(uint256 id) public view returns (uint256) {
         return _totalSupply[id][address(0)];
     }
+
+    function _beforeTokenTransfer(address caller, address from, address to, uint256 id, uint256 amount)
+        internal
+        virtual
+    {}
+
+    function _afterTokenTransfer(address caller, address from, address to, uint256 id, uint256 amount)
+        internal
+        virtual
+    {}
 }

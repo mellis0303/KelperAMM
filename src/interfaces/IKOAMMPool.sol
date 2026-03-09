@@ -6,9 +6,27 @@ interface IKOAMMPool {
         external
         returns (uint256 shares);
 
+    function addOrbitLiquidity(
+        uint256 tickIndex,
+        uint256[] calldata maxAmounts,
+        address to,
+        uint256 minLiquidity,
+        uint256 deadline
+    ) external returns (uint256 liquidity, uint256[] memory amountsUsed);
+
     function removeLiquidity(uint256 shares, address to, uint256[] calldata minAmountsOut, uint256 deadline)
         external
         returns (uint256[] memory amountsOut);
+
+    function removeOrbitLiquidity(
+        uint256 tickIndex,
+        uint256 liquidity,
+        address to,
+        uint256[] calldata minAmountsOut,
+        uint256 deadline
+    ) external returns (uint256[] memory amountsOut);
+
+    function collectOrbitFees(uint256 tickIndex, address to) external returns (uint256[] memory feesOut);
 
     function swapExactIn(
         address tokenIn,
@@ -70,4 +88,11 @@ interface IKOAMMPool {
         external
         view
         returns (uint256 rt, uint256 kNorm, uint256 kAbs, uint256 wBoundary, bool boundary);
+
+    function quoteOrbitLiquidity(uint256 tickIndex, uint256 liquidity)
+        external
+        view
+        returns (uint256[] memory amounts, bool isBoundary);
+
+    function quoteOrbitFees(uint256 tickIndex, address owner) external view returns (uint256[] memory feesOwed);
 }

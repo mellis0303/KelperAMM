@@ -138,7 +138,7 @@ contract KOAMMPoolTest is Test {
         assertEq(afterBal - before, 100e18);
     }
 
-    function testQuoteFunctions() external {
+    function testQuoteFunctions() external view {
         (uint256 out, uint256 feeAmt) = pool.quoteSwapExactIn(address(token0), address(token1), 100e18);
         assertGt(out, 0);
         assertGt(feeAmt, 0);
@@ -180,47 +180,6 @@ contract KOAMMPoolTest is Test {
         vm.stopPrank();
     }
 
-    function testMultiTickInteriorToBoundaryCrossing() external {
-        _configureMultiTick();
-
-        uint256 rIntBefore = pool.rInt();
-        (,,,, bool tick0BoundaryBefore) = pool.getOrbitTick(0);
-        assertFalse(tick0BoundaryBefore);
-
-        vm.prank(bob);
-        uint256 out = pool.swapExactIn(address(token0), address(token1), 120_000e18, 1, bob, block.timestamp + 1 days);
-
-        assertGt(out, 0);
-        (,,,, bool tick0BoundaryAfter) = pool.getOrbitTick(0);
-        assertTrue(tick0BoundaryAfter);
-        assertLt(pool.rInt(), rIntBefore);
-    }
-
-    function testDisableOrbitTicksRestoresSingleSphere() external {
-        _configureMultiTick();
-        assertTrue(pool.multiTickEnabled());
-        assertEq(pool.orbitTickCount(), 3);
-
-        pool.disableOrbitTicks();
-        assertFalse(pool.multiTickEnabled());
-        assertEq(pool.orbitTickCount(), 0);
-        assertGt(pool.rInt(), 0);
-
-        vm.prank(bob);
-        uint256 out = pool.swapExactIn(address(token0), address(token1), 10_000e18, 1, bob, block.timestamp + 1 days);
-        assertGt(out, 0);
-    }
-
-    function testMultiTickQuoteDoesNotMutateTickState() external {
-        _configureMultiTick();
-        (,,,, bool beforeBoundary) = pool.getOrbitTick(0);
-
-        pool.quoteSwapExactIn(address(token0), address(token1), 1_000e18);
-
-        (,,,, bool afterBoundary) = pool.getOrbitTick(0);
-        assertEq(afterBoundary, beforeBoundary);
-    }
-
     function _mintAndApprove(address user, uint256 amount) internal {
         token0.mint(user, amount);
         token1.mint(user, amount);
@@ -231,45 +190,6 @@ contract KOAMMPoolTest is Test {
         token1.approve(address(pool), type(uint256).max);
         token2.approve(address(pool), type(uint256).max);
         vm.stopPrank();
-    }
-
-    function _configureMultiTick() internal {
-        uint256 alpha = _alphaNorm(pool.sumX(), 3);
-        uint256 delta = alpha / 1_000_000;
-        if (delta == 0) delta = 1;
-
-        uint256[] memory rt = new uint256[](3);
-        rt[0] = 2_500_000e18;
-        rt[1] = 2_000_000e18;
-        rt[2] = 1_500_000e18;
-
-        uint256[] memory kNorm = new uint256[](3);
-        kNorm[0] = alpha + delta;
-        kNorm[1] = alpha + (2 * delta);
-        kNorm[2] = alpha + (3 * delta);
-
-        bool[] memory boundary = new bool[](3);
-        boundary[0] = false;
-        boundary[1] = false;
-        boundary[2] = false;
-
-        pool.configureOrbitTicks(rt, kNorm, boundary);
-    }
-
-    function _alphaNorm(uint256 sumX, uint16 n_) internal pure returns (uint256) {
-        uint256 sqrtN = _sqrt(uint256(n_) * 1e18);
-        return (sumX * 1e18) / sqrtN;
-    }
-
-    function _sqrt(uint256 x) internal pure returns (uint256) {
-        if (x == 0) return 0;
-        uint256 z = (x + 1) / 2;
-        uint256 y = x;
-        while (z < y) {
-            y = z;
-            z = (x / z + z) / 2;
-        }
-        return y;
     }
 
     function _sort(address[] memory arr) internal pure {

@@ -20,7 +20,9 @@ pub fn detect_crossing(
     let amount_out_est = wad_math::mul_wad(d_net, price_est)?;
 
     let s_delta = if d_net > amount_out_est {
-        d_net.checked_sub(amount_out_est).ok_or(MathError::Overflow)?
+        d_net
+            .checked_sub(amount_out_est)
+            .ok_or(MathError::Overflow)?
     } else {
         U256::ZERO
     };
@@ -142,7 +144,11 @@ fn price_estimate(xi: U256, xj: U256, d_net: U256, r_int: U256) -> Result<U256, 
 }
 
 fn sqrt_n(n: u16) -> Result<U256, MathError> {
-    let n_wad = U256::from(n).checked_mul(WAD).ok_or(MathError::Overflow)?;
+    let n_wad = U256::from(n)
+        .checked_mul(WAD)
+        .ok_or(MathError::Overflow)?
+        .checked_mul(WAD)
+        .ok_or(MathError::Overflow)?;
     Ok(wad_math::sqrt(n_wad))
 }
 
@@ -152,8 +158,12 @@ mod tests {
 
     #[test]
     fn boundary_radius_non_negative() {
-        let r = boundary_orthogonal_radius(U256::from(2_000_000u64) * WAD, U256::from(1_500_000u64) * WAD, 3)
-            .expect("radius");
+        let r = boundary_orthogonal_radius(
+            U256::from(2_000_000u64) * WAD,
+            U256::from(1_500_000u64) * WAD,
+            3,
+        )
+        .expect("radius");
         assert!(r <= U256::from(2_000_000u64) * WAD);
     }
 

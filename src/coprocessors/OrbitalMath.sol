@@ -56,10 +56,10 @@ contract OrbitalMath is IOrbitalMath {
             sumXPrime = s0 - xj + xjPrime;
             sumX2Prime = _updatedQ(q0, xj, xjPrime);
 
-            (int256 fValue, int256 fPrime) =
+            (int256 fValue, int256 fPrime, uint256 tolerance) =
                 _fAndDerivative(sumXPrime, sumX2Prime, xjPrime, n, rInt, kBound, wBound, sqrtN);
 
-            if (fValue.abs() < CONVERGENCE_THRESHOLD) {
+            if (fValue.abs() <= tolerance) {
                 converged = true;
                 break;
             }
@@ -82,10 +82,17 @@ contract OrbitalMath is IOrbitalMath {
 
         sumXPrime = s0 - xj + xjPrime;
         sumX2Prime = _updatedQ(q0, xj, xjPrime);
-        (int256 postFValue,) = _fAndDerivative(sumXPrime, sumX2Prime, xjPrime, n, rInt, kBound, wBound, sqrtN);
-        if (postFValue.abs() >= CONVERGENCE_THRESHOLD && !converged) {
-            // Return the best effort iterate instead of reverting to preserve liveness.
-            return (xjPrime, sumXPrime, sumX2Prime);
+        (int256 postFValue,, uint256 postTolerance) =
+            _fAndDerivative(sumXPrime, sumX2Prime, xjPrime, n, rInt, kBound, wBound, sqrtN);
+        if (postFValue.abs() > postTolerance || xjPrime == xj) {
+            (xjPrime, sumXPrime, sumX2Prime) = _fallbackSolveSwap(
+                q0, s0, xj, xjPrime, sumXPrime, sumX2Prime, postFValue, n, rInt, kBound, wBound, sqrtN, initialOut
+            );
+        }
+
+        (postFValue,, postTolerance) = _fAndDerivative(sumXPrime, sumX2Prime, xjPrime, n, rInt, kBound, wBound, sqrtN);
+        if (postFValue.abs() > postTolerance || (dNet != 0 && xjPrime >= xj)) {
+            revert InvariantNotSolved();
         }
     }
 
@@ -165,7 +172,7 @@ contract OrbitalMath is IOrbitalMath {
         uint256 kBound,
         uint256 wBound,
         uint256 sqrtN
-    ) internal pure returns (int256 fValue, int256 fPrime) {
+    ) internal pure returns (int256 fValue, int256 fPrime, uint256 tolerance) {
         uint256 alpha = sumXPrime.divWad(sqrtN);
         uint256 sSqOverN = (sumXPrime * sumXPrime) / n;
         uint256 wSq = sumX2Prime > sSqOverN ? sumX2Prime - sSqOverN : 0;
@@ -188,6 +195,7 @@ contract OrbitalMath is IOrbitalMath {
 
         int256 dAdxj = int256(WadMath.WAD).divWadSigned(int256(sqrtN));
         fPrime = 2 * a.mulWadSigned(dAdxj) + 2 * b.mulWadSigned(dBdxj);
+        tolerance = _solverTolerance(a, b, rInt);
     }
 
     function _updatedQ(uint256 q0, uint256 xj, uint256 xjPrime) internal pure returns (uint256) {
@@ -197,8 +205,117 @@ contract OrbitalMath is IOrbitalMath {
         return q0 - (xj - xjPrime) * (xjPrime + xj);
     }
 
+    function _fallbackSolveSwap(
+        uint256 q0,
+        uint256 s0,
+        uint256 xj,
+        uint256 currentXjPrime,
+        uint256 currentSumXPrime,
+        uint256 currentSumX2Prime,
+        int256 currentFValue,
+        uint16 n,
+        uint256 rInt,
+        uint256 kBound,
+        uint256 wBound,
+        uint256 sqrtN,
+        uint256 initialOut
+    ) internal pure returns (uint256 bestXjPrime, uint256 bestSumXPrime, uint256 bestSumX2Prime) {
+        bestXjPrime = currentXjPrime;
+        bestSumXPrime = currentSumXPrime;
+        bestSumX2Prime = currentSumX2Prime;
+        uint256 bestAbsF = currentFValue.abs();
+
+        uint256 maxOut = xj - MIN_RESERVE;
+        if (maxOut == 0) return (bestXjPrime, bestSumXPrime, bestSumX2Prime);
+
+        uint256 probeOut = initialOut == 0 ? maxOut / 16 : initialOut;
+        if (probeOut == 0) probeOut = 1;
+
+        uint256 highX = xj;
+        (uint256 highS, uint256 highQ) = _candidateState(q0, s0, xj, highX);
+        (int256 highF,,) = _fAndDerivative(highS, highQ, highX, n, rInt, kBound, wBound, sqrtN);
+
+        for (uint256 scan = 0; scan < 8; ++scan) {
+            if (probeOut > maxOut) probeOut = maxOut;
+            uint256 lowX = xj - probeOut;
+            (uint256 lowS, uint256 lowQ) = _candidateState(q0, s0, xj, lowX);
+            (int256 lowF,,) = _fAndDerivative(lowS, lowQ, lowX, n, rInt, kBound, wBound, sqrtN);
+            uint256 lowAbsF = lowF.abs();
+            if (lowAbsF < bestAbsF) {
+                bestAbsF = lowAbsF;
+                bestXjPrime = lowX;
+                bestSumXPrime = lowS;
+                bestSumX2Prime = lowQ;
+            }
+
+            if (_differentSigns(lowF, highF)) {
+                return _bisectSwapRoot(q0, s0, xj, lowX, highX, lowF, highF, n, rInt, kBound, wBound, sqrtN);
+            }
+
+            if (probeOut == maxOut) break;
+            highX = lowX;
+            highF = lowF;
+            probeOut <<= 1;
+        }
+    }
+
+    function _bisectSwapRoot(
+        uint256 q0,
+        uint256 s0,
+        uint256 xj,
+        uint256 lowX,
+        uint256 highX,
+        int256 lowF,
+        int256 highF,
+        uint16 n,
+        uint256 rInt,
+        uint256 kBound,
+        uint256 wBound,
+        uint256 sqrtN
+    ) internal pure returns (uint256 bestXjPrime, uint256 bestSumXPrime, uint256 bestSumX2Prime) {
+        uint256 bestAbsF = type(uint256).max;
+
+        for (uint256 iter = 0; iter < 96; ++iter) {
+            uint256 midX = (lowX + highX) >> 1;
+            (uint256 midS, uint256 midQ) = _candidateState(q0, s0, xj, midX);
+            (int256 midF,, uint256 midTolerance) = _fAndDerivative(midS, midQ, midX, n, rInt, kBound, wBound, sqrtN);
+            uint256 midAbsF = midF.abs();
+            if (midAbsF < bestAbsF) {
+                bestAbsF = midAbsF;
+                bestXjPrime = midX;
+                bestSumXPrime = midS;
+                bestSumX2Prime = midQ;
+            }
+
+            if (midAbsF <= midTolerance || lowX + 1 >= highX) {
+                break;
+            }
+
+            if (_differentSigns(lowF, midF)) {
+                highX = midX;
+                highF = midF;
+            } else {
+                lowX = midX;
+                lowF = midF;
+            }
+        }
+    }
+
+    function _candidateState(uint256 q0, uint256 s0, uint256 xj, uint256 xjPrime)
+        internal
+        pure
+        returns (uint256 sumXPrime, uint256 sumX2Prime)
+    {
+        sumXPrime = s0 - xj + xjPrime;
+        sumX2Prime = _updatedQ(q0, xj, xjPrime);
+    }
+
+    function _differentSigns(int256 a, int256 b) internal pure returns (bool) {
+        return (a < 0 && b > 0) || (a > 0 && b < 0);
+    }
+
     function _sqrtN(uint16 n) internal pure returns (uint256) {
-        return WadMath.sqrt(uint256(n) * WadMath.WAD);
+        return WadMath.sqrt(uint256(n) * WadMath.WAD * WadMath.WAD);
     }
 
     function _dispersion(uint256 sumX, uint256 sumX2, uint16 n) internal pure returns (uint256) {
@@ -220,5 +337,12 @@ contract OrbitalMath is IOrbitalMath {
         uint256 sq = ux * ux;
         if (sq > uint256(type(int256).max)) revert InvalidInput();
         return int256(sq);
+    }
+
+    function _solverTolerance(int256 a, int256 b, uint256 rInt) internal pure returns (uint256 tolerance) {
+        tolerance = 2 * (a.abs() + b.abs() + rInt) + 1;
+        if (tolerance < CONVERGENCE_THRESHOLD) {
+            tolerance = CONVERGENCE_THRESHOLD;
+        }
     }
 }

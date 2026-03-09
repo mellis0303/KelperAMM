@@ -27,16 +27,36 @@ contract DeployKOAMM is Script {
         address deployOwner = vm.envOr("DEPLOY_OWNER", deployer);
         address insuranceOwner = vm.envOr("INSURANCE_VAULT_OWNER", deployOwner);
         address factoryOwner = vm.envOr("FACTORY_OWNER", deployOwner);
+        address orbitalMathAddr = vm.envOr("KOAMM_ORBITAL_MATH", address(0));
+        address tickEngineAddr = vm.envOr("KOAMM_TICK_ENGINE", address(0));
+        address basketSolverAddr = vm.envOr("KOAMM_BASKET_SOLVER", address(0));
 
         vm.startBroadcast(deployerPrivateKey);
 
-        orbitalMath = new OrbitalMath();
-        tickEngine = new TickEngine();
-        basketSolver = new BasketSolver();
+        if (orbitalMathAddr == address(0)) {
+            orbitalMath = new OrbitalMath();
+            orbitalMathAddr = address(orbitalMath);
+        } else {
+            orbitalMath = OrbitalMath(orbitalMathAddr);
+        }
+
+        if (tickEngineAddr == address(0)) {
+            tickEngine = new TickEngine();
+            tickEngineAddr = address(tickEngine);
+        } else {
+            tickEngine = TickEngine(tickEngineAddr);
+        }
+
+        if (basketSolverAddr == address(0)) {
+            basketSolver = new BasketSolver();
+            basketSolverAddr = address(basketSolver);
+        } else {
+            basketSolver = BasketSolver(basketSolverAddr);
+        }
+
         insuranceVault = new InsuranceVault(insuranceOwner);
-        factory = new KOAMMFactory(
-            factoryOwner, address(orbitalMath), address(tickEngine), address(basketSolver), address(insuranceVault)
-        );
+        factory =
+            new KOAMMFactory(factoryOwner, orbitalMathAddr, tickEngineAddr, basketSolverAddr, address(insuranceVault));
         router = new KOAMMRouter();
 
         vm.stopBroadcast();

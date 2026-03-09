@@ -14,9 +14,9 @@ The exported methods intentionally use the same ABI names as Solidity:
 
 This allows direct substitution behind existing Solidity interfaces:
 
-- [`IOrbitalMath.sol`](/Users/apple/Downloads/KelperAMM/src/interfaces/IOrbitalMath.sol)
-- [`IBasketSolver.sol`](/Users/apple/Downloads/KelperAMM/src/interfaces/IBasketSolver.sol)
-- [`ITickEngine.sol`](/Users/apple/Downloads/KelperAMM/src/interfaces/ITickEngine.sol)
+- [`IOrbitalMath.sol`](/Users/apple/Documents/GitHub/KelperAMM/src/interfaces/IOrbitalMath.sol)
+- [`IBasketSolver.sol`](/Users/apple/Documents/GitHub/KelperAMM/src/interfaces/IBasketSolver.sol)
+- [`ITickEngine.sol`](/Users/apple/Documents/GitHub/KelperAMM/src/interfaces/ITickEngine.sol)
 
 ## Build (host)
 

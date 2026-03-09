@@ -4,12 +4,20 @@ use crate::{MathError, WAD};
 
 #[inline]
 pub fn min(a: U256, b: U256) -> U256 {
-    if a < b { a } else { b }
+    if a < b {
+        a
+    } else {
+        b
+    }
 }
 
 #[inline]
 pub fn max(a: U256, b: U256) -> U256 {
-    if a > b { a } else { b }
+    if a > b {
+        a
+    } else {
+        b
+    }
 }
 
 #[inline]
@@ -26,7 +34,9 @@ pub fn mul_div(a: U256, b: U256, denominator: U256) -> Result<U256, MathError> {
         return Err(MathError::DivisionByZero);
     }
 
-    let num = U512::from(a).checked_mul(U512::from(b)).ok_or(MathError::Overflow)?;
+    let num = U512::from(a)
+        .checked_mul(U512::from(b))
+        .ok_or(MathError::Overflow)?;
     let den = U512::from(denominator);
     let q = num / den;
     let limbs = q.into_limbs();

@@ -32,14 +32,27 @@ pub fn solve_basket_out(
 
     let (a_coeff, b_coeff, t_max) = precompute_basket(out_reserves, weights)?;
 
-    let sqrt_n = wad_math::sqrt(U256::from(n).checked_mul(WAD).ok_or(MathError::Overflow)?);
+    let sqrt_n = wad_math::sqrt(
+        U256::from(n)
+            .checked_mul(WAD)
+            .ok_or(MathError::Overflow)?
+            .checked_mul(WAD)
+            .ok_or(MathError::Overflow)?,
+    );
     let d_adt = -wad_math::div_wad_signed(I256::from_raw(WAD), I256::from_raw(sqrt_n))?;
 
     let s_base = sum_x.checked_add(d_net).ok_or(MathError::Overflow)?;
     let q_base = sum_x2
-        .checked_add(d_net.checked_mul(xi.checked_mul(U256::from(2)).ok_or(MathError::Overflow)?
-            .checked_add(d_net)
-            .ok_or(MathError::Overflow)?).ok_or(MathError::Overflow)?)
+        .checked_add(
+            d_net
+                .checked_mul(
+                    xi.checked_mul(U256::from(2))
+                        .ok_or(MathError::Overflow)?
+                        .checked_add(d_net)
+                        .ok_or(MathError::Overflow)?,
+                )
+                .ok_or(MathError::Overflow)?,
+        )
         .ok_or(MathError::Overflow)?;
 
     let mut t = if d_net > t_max { t_max } else { d_net };
@@ -122,7 +135,10 @@ pub fn solve_basket_out(
     Ok((t, out_prime, sum_x_prime, sum_x2_prime))
 }
 
-fn precompute_basket(out_reserves: &[U256], weights: &[U256]) -> Result<(U256, U256, U256), MathError> {
+fn precompute_basket(
+    out_reserves: &[U256],
+    weights: &[U256],
+) -> Result<(U256, U256, U256), MathError> {
     let mut weight_sum = U256::ZERO;
     let mut a_coeff = U256::ZERO;
     let mut b_coeff = U256::ZERO;
@@ -143,7 +159,12 @@ fn precompute_basket(out_reserves: &[U256], weights: &[U256]) -> Result<(U256, U
             .checked_add(wad_math::mul_wad(w, w)?)
             .ok_or(MathError::Overflow)?;
 
-        let local_max = wad_math::div_wad(reserve.checked_sub(MIN_RESERVE).ok_or(MathError::Overflow)?, w)?;
+        let local_max = wad_math::div_wad(
+            reserve
+                .checked_sub(MIN_RESERVE)
+                .ok_or(MathError::Overflow)?,
+            w,
+        )?;
         if local_max < t_max {
             t_max = local_max;
         }
@@ -164,7 +185,9 @@ fn q_basket(q_base: U256, t: U256, a_coeff: U256, b_coeff: U256) -> Result<U256,
         .ok_or(MathError::Overflow)?;
 
     let t_sq_over_wad = wad_math::mul_div(t, t, WAD)?;
-    let quad = t_sq_over_wad.checked_mul(b_coeff).ok_or(MathError::Overflow)?;
+    let quad = t_sq_over_wad
+        .checked_mul(b_coeff)
+        .ok_or(MathError::Overflow)?;
 
     let q_plus = q_base.checked_add(quad).ok_or(MathError::Overflow)?;
     if q_plus >= linear {
@@ -191,7 +214,9 @@ fn f_and_derivative(
     let alpha = wad_math::div_wad(sum_x_prime, sqrt_n)?;
     let s_sq_over_n = wad_math::mul_div(sum_x_prime, sum_x_prime, U256::from(n))?;
     let w_sq = if sum_x2_prime > s_sq_over_n {
-        sum_x2_prime.checked_sub(s_sq_over_n).ok_or(MathError::Overflow)?
+        sum_x2_prime
+            .checked_sub(s_sq_over_n)
+            .ok_or(MathError::Overflow)?
     } else {
         U256::ZERO
     };
@@ -252,11 +277,16 @@ mod tests {
     #[test]
     fn solve_basket_out_basic() {
         let xi = U256::from(1_000_000u64) * WAD;
-        let out_reserves = [U256::from(1_000_000u64) * WAD, U256::from(1_000_000u64) * WAD];
+        let n: u16 = 3;
+        let out_reserves = [
+            U256::from(1_000_000u64) * WAD,
+            U256::from(1_000_000u64) * WAD,
+        ];
         let weights = [WAD / U256::from(2), WAD / U256::from(2)];
         let sum_x = U256::from(3_000_000u64) * WAD;
         let sum_x2 = U256::from(3u64) * (U256::from(1_000_000u64) * WAD).pow(U256::from(2));
-        let r_int = U256::from(2_000_000u64) * WAD;
+        let disc = sum_x * sum_x - U256::from(u64::from(n - 1)) * sum_x2;
+        let r_int = (sum_x + wad_math::sqrt(disc)) / U256::from(u64::from(n - 1));
 
         let (t, out_prime, sx, sx2) = solve_basket_out(
             xi,
@@ -265,7 +295,7 @@ mod tests {
             sum_x,
             sum_x2,
             U256::from(100u64) * WAD,
-            3,
+            n,
             r_int,
             U256::ZERO,
             U256::ZERO,

@@ -39,7 +39,7 @@ contract BasketSolver is IBasketSolver {
 
         (uint256 aCoeff, uint256 bCoeff, uint256 tMax) = _precomputeBasket(outReserves, weights);
 
-        uint256 sqrtN = WadMath.sqrt(uint256(n) * WAD);
+        uint256 sqrtN = WadMath.sqrt(uint256(n) * WAD * WAD);
         int256 dAdt = -int256(WAD.divWad(sqrtN));
 
         uint256 sBase = sumX + dNet;

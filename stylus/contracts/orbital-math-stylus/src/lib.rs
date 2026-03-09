@@ -28,8 +28,10 @@ impl OrbitalMathStylus {
         kBound: U256,
         wBound: U256,
     ) -> Result<(U256, U256, U256), Vec<u8>> {
-        koamm_stylus_math::orbital_math::solve_swap(xi, xj, sumX, sumX2, dNet, n, rInt, kBound, wBound)
-            .map_err(|e| format_error("solveSwap", e))
+        koamm_stylus_math::orbital_math::solve_swap(
+            xi, xj, sumX, sumX2, dNet, n, rInt, kBound, wBound,
+        )
+        .map_err(|e| format_error("solveSwap", e))
     }
 
     pub fn evaluateInvariant(
@@ -61,8 +63,10 @@ impl OrbitalMathStylus {
         f1: U256,
         f2: U256,
     ) -> Result<U256, Vec<u8>> {
-        koamm_stylus_math::orbital_math::compute_fee(sumX, sumX2, sumXPost, sumX2Post, n, f0, f1, f2)
-            .map_err(|e| format_error("computeFee", e))
+        koamm_stylus_math::orbital_math::compute_fee(
+            sumX, sumX2, sumXPost, sumX2Post, n, f0, f1, f2,
+        )
+        .map_err(|e| format_error("computeFee", e))
     }
 
     pub fn solveSwapWithFee(

@@ -3,6 +3,7 @@ use alloy_primitives::{I256, U256};
 use crate::{wad_math, MathError, WAD};
 
 pub const MAX_ITER: usize = 8;
+pub const MAX_BISECT_ITER: usize = 96;
 pub const MIN_RESERVE: U256 = U256::from_limbs([1_000_000, 0, 0, 0]);
 pub const MIN_W_SQ: U256 = U256::from_limbs([1_000_000, 0, 0, 0]);
 pub const CONVERGENCE_THRESHOLD: U256 = U256::from_limbs([1_000_000_000_000_000, 0, 0, 0]);
@@ -50,8 +51,6 @@ pub fn solve_swap(
 
     let mut sum_x_prime: U256;
     let mut sum_x2_prime: U256;
-    let mut converged = false;
-
     for _ in 0..MAX_ITER {
         sum_x_prime = s0
             .checked_sub(xj)
@@ -60,7 +59,7 @@ pub fn solve_swap(
             .ok_or(MathError::Overflow)?;
         sum_x2_prime = updated_q(q0, xj, xj_prime)?;
 
-        let (f_value, f_prime) = f_and_derivative(
+        let (f_value, f_prime, tolerance) = f_and_derivative(
             sum_x_prime,
             sum_x2_prime,
             xj_prime,
@@ -71,8 +70,7 @@ pub fn solve_swap(
             sqrt_n,
         )?;
 
-        if wad_math::abs_i256(f_value) < CONVERGENCE_THRESHOLD {
-            converged = true;
+        if wad_math::abs_i256(f_value) <= tolerance {
             break;
         }
 
@@ -101,7 +99,7 @@ pub fn solve_swap(
         .ok_or(MathError::Overflow)?;
     sum_x2_prime = updated_q(q0, xj, xj_prime)?;
 
-    let (post_f, _) = f_and_derivative(
+    let (mut post_f, _, mut post_tolerance) = f_and_derivative(
         sum_x_prime,
         sum_x2_prime,
         xj_prime,
@@ -112,9 +110,36 @@ pub fn solve_swap(
         sqrt_n,
     )?;
 
-    if wad_math::abs_i256(post_f) >= CONVERGENCE_THRESHOLD && !converged {
-        // Return best-effort iterate for liveness.
-        return Ok((xj_prime, sum_x_prime, sum_x2_prime));
+    if wad_math::abs_i256(post_f) > post_tolerance || xj_prime == xj {
+        (xj_prime, sum_x_prime, sum_x2_prime) = fallback_solve_swap(
+            q0,
+            s0,
+            xj,
+            xj_prime,
+            sum_x_prime,
+            sum_x2_prime,
+            post_f,
+            n,
+            r_int,
+            k_bound,
+            w_bound,
+            sqrt_n,
+            initial_out,
+        )?;
+    }
+
+    (post_f, _, post_tolerance) = f_and_derivative(
+        sum_x_prime,
+        sum_x2_prime,
+        xj_prime,
+        n,
+        r_int,
+        k_bound,
+        w_bound,
+        sqrt_n,
+    )?;
+    if wad_math::abs_i256(post_f) > post_tolerance || (d_net != U256::ZERO && xj_prime >= xj) {
+        return Err(MathError::InvariantNotSolved);
     }
 
     Ok((xj_prime, sum_x_prime, sum_x2_prime))
@@ -281,7 +306,8 @@ pub fn solve_swap_with_fee(
 ) -> Result<(U256, U256, U256, U256), MathError> {
     let one_minus_f0 = WAD.checked_sub(f0).ok_or(MathError::Overflow)?;
     let d_net_est = wad_math::mul_wad(d_gross, one_minus_f0)?;
-    let (_, sx_est, sx2_est) = solve_swap(xi, xj, sum_x, sum_x2, d_net_est, n, r_int, k_bound, w_bound)?;
+    let (_, sx_est, sx2_est) =
+        solve_swap(xi, xj, sum_x, sum_x2, d_net_est, n, r_int, k_bound, w_bound)?;
 
     let fee = compute_fee(sum_x, sum_x2, sx_est, sx2_est, n, f0, f1, f2)?;
 
@@ -302,11 +328,13 @@ fn f_and_derivative(
     k_bound: U256,
     w_bound: U256,
     sqrt_n: U256,
-) -> Result<(I256, I256), MathError> {
+) -> Result<(I256, I256, U256), MathError> {
     let alpha = wad_math::div_wad(sum_x_prime, sqrt_n)?;
     let s_sq_over_n = wad_math::mul_div(sum_x_prime, sum_x_prime, U256::from(n))?;
     let w_sq = if sum_x2_prime > s_sq_over_n {
-        sum_x2_prime.checked_sub(s_sq_over_n).ok_or(MathError::Overflow)?
+        sum_x2_prime
+            .checked_sub(s_sq_over_n)
+            .ok_or(MathError::Overflow)?
     } else {
         U256::ZERO
     };
@@ -348,23 +376,179 @@ fn f_and_derivative(
         .ok_or(MathError::Overflow)?;
 
     let f_prime = term_a.checked_add(term_b).ok_or(MathError::Overflow)?;
-    Ok((f_value, f_prime))
+    let tolerance = solver_tolerance(a, b, r_int)?;
+    Ok((f_value, f_prime, tolerance))
+}
+
+fn fallback_solve_swap(
+    q0: U256,
+    s0: U256,
+    xj: U256,
+    current_xj_prime: U256,
+    current_sum_x_prime: U256,
+    current_sum_x2_prime: U256,
+    current_f_value: I256,
+    n: u16,
+    r_int: U256,
+    k_bound: U256,
+    w_bound: U256,
+    sqrt_n: U256,
+    initial_out: U256,
+) -> Result<(U256, U256, U256), MathError> {
+    let mut best_xj_prime = current_xj_prime;
+    let mut best_sum_x_prime = current_sum_x_prime;
+    let mut best_sum_x2_prime = current_sum_x2_prime;
+    let mut best_abs_f = wad_math::abs_i256(current_f_value);
+
+    let max_out = xj.checked_sub(MIN_RESERVE).ok_or(MathError::InvalidInput)?;
+    if max_out == U256::ZERO {
+        return Ok((best_xj_prime, best_sum_x_prime, best_sum_x2_prime));
+    }
+
+    let mut probe_out = if initial_out == U256::ZERO {
+        max_out / U256::from(16u64)
+    } else {
+        initial_out
+    };
+    if probe_out == U256::ZERO {
+        probe_out = U256::from(1u64);
+    }
+
+    let mut high_x = xj;
+    let (high_s, high_q) = candidate_state(q0, s0, xj, high_x)?;
+    let (mut high_f, _, _) =
+        f_and_derivative(high_s, high_q, high_x, n, r_int, k_bound, w_bound, sqrt_n)?;
+
+    for _ in 0..8 {
+        if probe_out > max_out {
+            probe_out = max_out;
+        }
+
+        let low_x = xj.checked_sub(probe_out).ok_or(MathError::Overflow)?;
+        let (low_s, low_q) = candidate_state(q0, s0, xj, low_x)?;
+        let (low_f, _, _) =
+            f_and_derivative(low_s, low_q, low_x, n, r_int, k_bound, w_bound, sqrt_n)?;
+        let low_abs_f = wad_math::abs_i256(low_f);
+        if low_abs_f < best_abs_f {
+            best_abs_f = low_abs_f;
+            best_xj_prime = low_x;
+            best_sum_x_prime = low_s;
+            best_sum_x2_prime = low_q;
+        }
+
+        if different_signs(low_f, high_f) {
+            return bisect_swap_root(
+                q0, s0, xj, low_x, high_x, low_f, high_f, n, r_int, k_bound, w_bound, sqrt_n,
+            );
+        }
+
+        if probe_out == max_out {
+            break;
+        }
+
+        high_x = low_x;
+        high_f = low_f;
+        probe_out = probe_out
+            .checked_mul(U256::from(2u64))
+            .ok_or(MathError::Overflow)?;
+    }
+
+    Ok((best_xj_prime, best_sum_x_prime, best_sum_x2_prime))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bisect_swap_root(
+    q0: U256,
+    s0: U256,
+    xj: U256,
+    mut low_x: U256,
+    mut high_x: U256,
+    mut low_f: I256,
+    _high_f: I256,
+    n: u16,
+    r_int: U256,
+    k_bound: U256,
+    w_bound: U256,
+    sqrt_n: U256,
+) -> Result<(U256, U256, U256), MathError> {
+    let mut best_abs_f = U256::MAX;
+    let mut best_xj_prime = low_x;
+    let mut best_sum_x_prime = U256::ZERO;
+    let mut best_sum_x2_prime = U256::ZERO;
+
+    for _ in 0..MAX_BISECT_ITER {
+        let mid_x = (low_x + high_x) >> 1;
+        let (mid_s, mid_q) = candidate_state(q0, s0, xj, mid_x)?;
+        let (mid_f, _, mid_tolerance) =
+            f_and_derivative(mid_s, mid_q, mid_x, n, r_int, k_bound, w_bound, sqrt_n)?;
+        let mid_abs_f = wad_math::abs_i256(mid_f);
+        if mid_abs_f < best_abs_f {
+            best_abs_f = mid_abs_f;
+            best_xj_prime = mid_x;
+            best_sum_x_prime = mid_s;
+            best_sum_x2_prime = mid_q;
+        }
+
+        if mid_abs_f <= mid_tolerance || low_x + U256::from(1u64) >= high_x {
+            break;
+        }
+
+        if different_signs(low_f, mid_f) {
+            high_x = mid_x;
+        } else {
+            low_x = mid_x;
+            low_f = mid_f;
+        }
+    }
+
+    Ok((best_xj_prime, best_sum_x_prime, best_sum_x2_prime))
+}
+
+fn candidate_state(
+    q0: U256,
+    s0: U256,
+    xj: U256,
+    xj_prime: U256,
+) -> Result<(U256, U256), MathError> {
+    let sum_x_prime = s0
+        .checked_sub(xj)
+        .ok_or(MathError::Overflow)?
+        .checked_add(xj_prime)
+        .ok_or(MathError::Overflow)?;
+    let sum_x2_prime = updated_q(q0, xj, xj_prime)?;
+    Ok((sum_x_prime, sum_x2_prime))
+}
+
+fn different_signs(a: I256, b: I256) -> bool {
+    (a < I256::ZERO && b > I256::ZERO) || (a > I256::ZERO && b < I256::ZERO)
 }
 
 fn updated_q(q0: U256, xj: U256, xj_prime: U256) -> Result<U256, MathError> {
     if xj_prime >= xj {
         let delta = xj_prime.checked_sub(xj).ok_or(MathError::Overflow)?;
-        q0.checked_add(delta.checked_mul(xj_prime.checked_add(xj).ok_or(MathError::Overflow)?).ok_or(MathError::Overflow)?)
-            .ok_or(MathError::Overflow)
+        q0.checked_add(
+            delta
+                .checked_mul(xj_prime.checked_add(xj).ok_or(MathError::Overflow)?)
+                .ok_or(MathError::Overflow)?,
+        )
+        .ok_or(MathError::Overflow)
     } else {
         let delta = xj.checked_sub(xj_prime).ok_or(MathError::Overflow)?;
-        q0.checked_sub(delta.checked_mul(xj_prime.checked_add(xj).ok_or(MathError::Overflow)?).ok_or(MathError::Overflow)?)
-            .ok_or(MathError::Overflow)
+        q0.checked_sub(
+            delta
+                .checked_mul(xj_prime.checked_add(xj).ok_or(MathError::Overflow)?)
+                .ok_or(MathError::Overflow)?,
+        )
+        .ok_or(MathError::Overflow)
     }
 }
 
 fn sqrt_n(n: u16) -> Result<U256, MathError> {
-    let n_wad = U256::from(n).checked_mul(WAD).ok_or(MathError::Overflow)?;
+    let n_wad = U256::from(n)
+        .checked_mul(WAD)
+        .ok_or(MathError::Overflow)?
+        .checked_mul(WAD)
+        .ok_or(MathError::Overflow)?;
     Ok(wad_math::sqrt(n_wad))
 }
 
@@ -395,4 +579,21 @@ fn square_signed(x: I256) -> Result<I256, MathError> {
     let ux = wad_math::abs_i256(x);
     let sq = ux.checked_mul(ux).ok_or(MathError::Overflow)?;
     Ok(I256::from_raw(sq))
+}
+
+fn solver_tolerance(a: I256, b: I256, r_int: U256) -> Result<U256, MathError> {
+    let base = wad_math::abs_i256(a)
+        .checked_add(wad_math::abs_i256(b))
+        .ok_or(MathError::Overflow)?
+        .checked_add(r_int)
+        .ok_or(MathError::Overflow)?;
+    let mut tolerance = base
+        .checked_mul(U256::from(2u64))
+        .ok_or(MathError::Overflow)?
+        .checked_add(U256::from(1u64))
+        .ok_or(MathError::Overflow)?;
+    if tolerance < CONVERGENCE_THRESHOLD {
+        tolerance = CONVERGENCE_THRESHOLD;
+    }
+    Ok(tolerance)
 }
